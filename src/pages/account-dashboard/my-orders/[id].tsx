@@ -7,7 +7,8 @@ import ImageWithFallback from '@/components/ui/image-with-fallback';
 import OrderCodes from '@/components/ui/order-codes';
 import ReceiptPreviewModal from '@/components/ui/receipt-preview-modal';
 import OrderStatusTimeline from '@/components/dashboard/orderStatusTimeline';
-import { fetchUserOrder } from '@/services/api.service';
+import QuotaUsageCard from '@/components/dashboard/quotaUsageCard';
+import { fetchOrderUsage, fetchUserOrder } from '@/services/api.service';
 import { generateOrderReceiptFromProcessedOrder } from '@/utils/pdf-generator';
 import { formatDate } from '@/utils/date';
 import { toMessage } from '@/utils/error-message';
@@ -62,6 +63,17 @@ export default function OrderDetailPage() {
       const current = query.state.data as Order | undefined;
       return current && current.statuses_id === PENDING ? 15000 : false;
     },
+  });
+
+  // Package usage for a delivered internet quota order. The API answers
+  // { usage: null } for every other order, so the card simply stays hidden; a
+  // failure here is not worth an error state on the order page.
+  const { data: usageData } = useQuery({
+    queryKey: ['user-order-usage', locale, orderId],
+    queryFn: () => fetchOrderUsage(locale, orderId as string),
+    enabled: !!orderId && order?.statuses_id === 1,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
   });
 
   const notFound = isApiError(error) && error.status === 404;
@@ -231,6 +243,8 @@ export default function OrderDetailPage() {
             <OrderCodes htmlContent={order.code} locale={locale} />
           </div>
         )}
+
+        {isAccepted && usageData?.usage && <QuotaUsageCard usage={usageData.usage} locale={locale} />}
 
         {/* Receipt */}
         <div className="flex justify-end">

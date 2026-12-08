@@ -168,6 +168,24 @@ export const fetchUserOrder = async (locale: string = 'en', id: number | string)
     }
 };
 
+export interface QuotaUsage {
+    quota_size: number | null;
+    used: number | null;
+    remaining: number | null;
+    unit: string;
+    percentage: number | null;
+    /** completed (active) | requested (waiting for the line holder) | processing */
+    status: string | null;
+    purchased_at: string | null;
+    refreshed_at: string | null;
+}
+
+/** Package usage for an approved usharez quota order; `usage` is null for any other order. */
+export const fetchOrderUsage = async (locale: string = 'en', id: number | string): Promise<{ usage: QuotaUsage | null }> => {
+    const { data } = await api.get(`/${locale}/user/orders/${id}/usage`);
+    return data;
+};
+
 export const fetchUserPayments = async (locale: string = 'en', page = 1, limit = 10) => {
   try {
     // Always use locale-aware endpoint for consistency with other user endpoints
