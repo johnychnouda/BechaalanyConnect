@@ -23,11 +23,15 @@ const nextConfig = {
   },
 
   images: {
-    // `unoptimized: true` was set here, which turned every <Image> into a plain
-    // <img>: no WebP/AVIF, no responsive srcset, no resizing — full-resolution
-    // uploads were served to phones, including full-bleed hero banners.
-    //
-    // The allowlist below was written and kept accurate for exactly this moment.
+    // Off (2026-12-08): the Vercel project ran out of image-optimization quota and
+    // every /_next/image request answered 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED,
+    // so any size not already cached (e.g. the 2048/3840 homepage banner on large
+    // screens) rendered as a broken image. Unoptimized, <Image> loads the original
+    // straight from its host. The cost is no resizing/WebP: phones get full files.
+    // Remove this line to turn optimization back on once the plan allows it.
+    unoptimized: true,
+
+    // Still enforced while optimized; kept accurate for when it is switched back on.
     // If a supplier ever serves images from a new host, add it here or next/image
     // will refuse it with a 400 rather than silently loading it.
     remotePatterns: [
