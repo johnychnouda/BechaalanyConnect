@@ -6,10 +6,11 @@ import PaymentRow from "@/components/dashboard/paymentRow";
 import { useRouter } from "next/router";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { useLanguage } from "@/hooks/use-language";
-import { toMessage, toNumber } from "@/utils/error-message";
+import { toMessage } from "@/utils/error-message";
 import { EmptyState } from "@/components/ui/primitives/EmptyState";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { SkeletonRow } from "@/components/ui/primitives/Skeleton";
+import { formatAmount } from '@/utils/money';
 
 const ITEMS_PER_PAGE = 5; // Number of items to show initially and per load more
 
@@ -60,7 +61,7 @@ export default function MyPayments() {
           // the whole page with "cannot read property title of null".
           title: `${item.credits_types?.title ?? ''}`,
           // amount arrives as a decimal string now that the column is DECIMAL.
-          value: `$${toNumber(item.amount).toFixed(2)}`,
+          value: `$${formatAmount(item.amount)}`,
           date: item.created_at,
           screenshot: item.full_path?.receipt_image || null,
           rejected_reason: item.rejected_reason || null,

@@ -1,6 +1,7 @@
 import React from 'react';
 import Modal from '@/components/ui/modal';
 import { Button } from '@/components/ui/primitives/Button';
+import { formatAmount } from '@/utils/money';
 
 interface ConfirmPurchaseModalProps {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export default function ConfirmPurchaseModal({
         ) : (
           <>
             <Row label={isArabic ? 'الكمية' : 'Quantity'} value={String(quantity)} />
-            <Row label={isArabic ? 'سعر الوحدة' : 'Unit price'} value={`$${unitPrice.toFixed(3)}`} />
+            <Row label={isArabic ? 'سعر الوحدة' : 'Unit price'} value={`$${formatAmount(unitPrice)}`} />
           </>
         )}
 
@@ -86,12 +87,12 @@ export default function ConfirmPurchaseModal({
 
         <Row
           label={isArabic ? 'الإجمالي' : 'Total'}
-          value={`$${total.toFixed(3)}`}
+          value={`$${formatAmount(total)}`}
           bold
         />
         <Row
           label={isArabic ? 'الرصيد بعد الشراء' : 'Balance after purchase'}
-          value={`$${resultingBalance.toFixed(3)}`}
+          value={`$${formatAmount(resultingBalance)}`}
         />
       </div>
 

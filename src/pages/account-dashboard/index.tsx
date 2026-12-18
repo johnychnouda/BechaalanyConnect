@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { useLanguage } from "@/hooks/use-language";
 import { EmptyState } from "@/components/ui/primitives/EmptyState";
+import { formatAmount } from '@/utils/money';
 
 
 const ITEMS_PER_PAGE = 5; // Number of items to show initially and per load more
@@ -96,7 +97,7 @@ export default function AccountDashboard() {
             title: `${order.product_variation?.product?.name || 'Product'} | ${order.product_variation?.name || 'Variation'}`,
             date: order.created_at,
             status: 'Purchased',
-            value: `$${parseFloat(order.total_price).toFixed(3)}`,
+            value: `$${formatAmount(order.total_price)}`,
             originalStatus: status
           };
         });
@@ -111,10 +112,10 @@ export default function AccountDashboard() {
 
           return {
             direction: 'down' as const,
-            title: `${payment.credits_types?.title || 'Payment'} | ${payment.amount} $`,
+            title: `${payment.credits_types?.title || 'Payment'} | ${formatAmount(payment.amount)} $`,
             date: payment.created_at,
             status: 'Received',
-            value: `${payment.amount} $`,
+            value: `${formatAmount(payment.amount)} $`,
             originalStatus: status
           };
         });
@@ -149,7 +150,7 @@ export default function AccountDashboard() {
             title: `${order.product_variation?.product?.name || 'Product'} | ${order.product_variation?.name || 'Variation'}`,
             date: order.created_at,
             status: 'Purchased',
-            value: `$${parseFloat(order.total_price).toFixed(3)}`,
+            value: `$${formatAmount(order.total_price)}`,
             originalStatus: 'accepted'
           }));
         setOrders(processedOrders);
@@ -297,7 +298,7 @@ export default function AccountDashboard() {
                   {isLoadingProfile ? (
                     <span className="animate-pulse">{locale === 'en' ? 'Loading...' : 'جاري التحميل...'}</span>
                   ) : (
-                    `${profileData?.credits_balance || 0} $`
+                    `${formatAmount(profileData?.credits_balance)} $`
                   )}
                 </span>
               </div>
@@ -313,7 +314,7 @@ export default function AccountDashboard() {
                   {isLoadingProfile ? (
                     <span className="animate-pulse">{locale === 'en' ? 'Loading...' : 'جاري التحميل...'}</span>
                   ) : (
-                    `${profileData?.total_purchases || 0} $`
+                    `${formatAmount(profileData?.total_purchases)} $`
                   )}
                 </span>
               </div>
@@ -329,7 +330,7 @@ export default function AccountDashboard() {
                   {isLoadingProfile ? (
                     <span className="animate-pulse">{locale === 'en' ? 'Loading...' : 'جاري التحميل...'}</span>
                   ) : (
-                    `${profileData?.received_amount || 0} $`
+                    `${formatAmount(profileData?.received_amount)} $`
                   )}
                 </span>
               </div>

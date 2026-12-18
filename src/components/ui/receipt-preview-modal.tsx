@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
 import { formatDate } from '@/utils/date';
+import { formatAmount } from '@/utils/money';
 
 interface ReceiptPreviewModalProps {
   isOpen: boolean;
@@ -104,7 +105,7 @@ export default function ReceiptPreviewModal({
               {unitPrice >= 0.01 && (
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-gray-600 dark:text-gray-400">{ locale === 'ar' ? 'السعر الوحدة' : 'Unit Price' }:</span>
-                  <span className="font-medium">${unitPrice.toFixed(3)}</span>
+                  <span className="font-medium">${formatAmount(unitPrice)}</span>
                 </div>
               )}
               <div className="flex justify-between items-center mb-2">

@@ -1,5 +1,6 @@
 import { useCreditsStore } from '@/store/credits.store';
 import { useNotificationStore } from '@/store/notification.store';
+import { formatAmount } from '@/utils/money';
 
 export class CreditsService {
   private static instance: CreditsService;
@@ -25,7 +26,7 @@ export class CreditsService {
     addNotification({
       status: 'success',
       title: 'Credit Request Submitted',
-      description: `Your credit request of $${amount} has been submitted and is pending approval. Balance will update automatically once approved.`,
+      description: `Your credit request of $${formatAmount(amount)} has been submitted and is pending approval. Balance will update automatically once approved.`,
       date: new Date().toISOString(),
       readStatus: 'unread',
       type: 'credit',
@@ -82,7 +83,7 @@ export class CreditsService {
       addNotification({
         status: 'success',
         title: 'Credit Request Approved',
-        description: `Great news! Your credit request has been approved and $${creditAmount} has been added to your balance.`,
+        description: `Great news! Your credit request has been approved and $${formatAmount(creditAmount)} has been added to your balance.`,
         date: new Date().toISOString(),
         readStatus: 'unread',
         type: 'credit',
@@ -114,7 +115,7 @@ export class CreditsService {
     addNotification({
       status: 'rejected',
       title: 'Credit Request Rejected',
-      description: `We're sorry, but your credit request for $${pendingRequest?.amount || 0} has been rejected. Please check your payment details or contact support for assistance.`,
+      description: `We're sorry, but your credit request for $${formatAmount(pendingRequest?.amount)} has been rejected. Please check your payment details or contact support for assistance.`,
       date: new Date().toISOString(),
       readStatus: 'unread',
       type: 'credit',
@@ -155,7 +156,7 @@ export class CreditsService {
     addNotification({
       status: 'success',
       title: 'Credits Added',
-      description: `$${amount} has been successfully added to your balance!`,
+      description: `$${formatAmount(amount)} has been successfully added to your balance!`,
       date: new Date().toISOString(),
       readStatus: 'unread',
       type: 'credit',
@@ -179,7 +180,7 @@ export class CreditsService {
     addNotification({
       status: 'success',
       title: 'Purchase Completed',
-      description: description || `$${amount} has been deducted from your balance for your purchase.`,
+      description: description || `$${formatAmount(amount)} has been deducted from your balance for your purchase.`,
       date: new Date().toISOString(),
       readStatus: 'unread',
       type: 'credit',

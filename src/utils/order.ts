@@ -1,5 +1,6 @@
 import { Order } from '@/context/AuthContext';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
+import { formatAmount } from '@/utils/money';
 
 /**
  * Maps a raw API order onto the shape My Orders and the order detail page both render.
@@ -15,7 +16,7 @@ export function toProcessedOrder(order: Order): ProcessedOrder {
   else if (order.statuses_id === 3) status = 'pending';
 
   const title = `${order.product_variation.product.name} | ${order.product_variation.name}`;
-  const value = `$${parseFloat(order.total_price).toFixed(3)}`;
+  const value = `$${formatAmount(order.total_price)}`;
 
   let recipient_info = '';
   if (order.recipient_user) {
