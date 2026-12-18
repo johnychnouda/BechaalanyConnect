@@ -247,6 +247,19 @@ const ProductPage: React.FC = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
+  // The arrow's hint animation plays once per page view, until the customer
+  // first opens or focuses the dropdown.
+  const [arrowHintDone, setArrowHintDone] = useState(false);
+
+  // The dropdown is shown only when there is a real choice. A single variation is
+  // already selected by the re-sync effect above, so it renders as plain text.
+  // Coin Recharge never shows it (one per-block rate). Counted at render time:
+  // supplier stock can change the number of variations between visits.
+  const showVariationPicker =
+    product?.product_type_id !== PRODUCT_TYPE_COIN && productVariations.length > 1;
+  useEffect(() => {
+    if (!showVariationPicker) setDropdownOpen(false);
+  }, [showVariationPicker]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -260,17 +273,19 @@ const ProductPage: React.FC = () => {
 
   // `role="listbox"` with no keyboard support is worse than a native
   // <select> — this was mouse-only. Escape closes and returns focus to the
-  // trigger; ArrowUp/ArrowDown move between options; the first option is
-  // focused automatically when the list opens (e.g. via ArrowDown on the
-  // trigger, handled in its own onKeyDown below).
+  // trigger; ArrowUp/ArrowDown move between options, Home/End jump to the ends,
+  // Tab closes the list and moves on. Opening focuses the selected option (e.g. via
+  // ArrowDown on the trigger, handled in its own onKeyDown below).
   useEffect(() => {
     if (!dropdownOpen) return;
 
     const options = () =>
       Array.from(dropdownRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
 
-    const focusFirst = () => options()[0]?.focus();
-    focusFirst();
+    const initial = options().find((o) => o.getAttribute('aria-selected') === 'true') ?? options()[0];
+    initial?.focus({ preventScroll: true });
+    // Keep the open list out from under the sticky mobile Buy bar.
+    dropdownRef.current?.querySelector('[role="listbox"]')?.scrollIntoView({ block: 'nearest' });
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -279,11 +294,20 @@ const ProductPage: React.FC = () => {
         dropdownTriggerRef.current?.focus();
         return;
       }
+      if (event.key === 'Tab') {
+        setDropdownOpen(false);
+        return;
+      }
+      const list = options();
+      if (list.length === 0) return;
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        list[event.key === 'Home' ? 0 : list.length - 1]?.focus();
+        return;
+      }
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 
       event.preventDefault();
-      const list = options();
-      if (list.length === 0) return;
       const currentIndex = list.indexOf(document.activeElement as HTMLButtonElement);
       const nextIndex =
         event.key === 'ArrowDown'
@@ -621,10 +645,18 @@ const ProductPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Amount Select — hidden for Coin Recharge (single per-block rate) */}
-              {!isCoin && (
+              {/* Amount: a dropdown when there is a choice; a single option is shown as
+                  plain text (already selected). Hidden for Coin Recharge (single
+                  per-block rate). */}
+              {!isCoin && !showVariationPicker && (
               <div>
-                <label htmlFor="amount-trigger" className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</label>
+                <p className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</p>
+                <p className="w-full px-4 py-2.5 rounded-full bg-gray-50 dark:bg-white/5 text-[16px] uppercase text-black dark:text-white">{selectedAmount.amount}</p>
+              </div>
+              )}
+              {showVariationPicker && (
+              <div>
+                <label id="amount-label" htmlFor="amount-trigger" className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</label>
                 <div ref={dropdownRef} className="relative w-full">
                   <button
                     id="amount-trigger"
@@ -632,31 +664,45 @@ const ProductPage: React.FC = () => {
                     type="button"
                     aria-haspopup="listbox"
                     aria-expanded={dropdownOpen}
-                    className={`w-full flex justify-between items-center box-border bg-white dark:bg-background-dark border border-app-red rounded-full px-4 py-2.5 text-[16px] font-normal uppercase text-app-red transition-all duration-200 cursor-pointer ${dropdownOpen ? 'ring-2 ring-app-red' : ''} group`}
-                    onClick={() => setDropdownOpen((open) => !open)}
+                    aria-controls="amount-listbox"
+                    aria-labelledby="amount-label amount-value"
+                    className={`w-full flex justify-between items-center box-border bg-white dark:bg-background-dark border border-app-red rounded-full px-4 py-2.5 text-[16px] font-normal uppercase text-app-red transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark ${dropdownOpen ? 'ring-2 ring-app-red' : ''} group`}
+                    onClick={() => { setArrowHintDone(true); setDropdownOpen((open) => !open); }}
+                    onFocus={() => setArrowHintDone(true)}
                     onKeyDown={(e) => {
                       if (!dropdownOpen && (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
+                        // The open list's document keydown listener is attached in the same
+                        // flush; without this the opening ArrowDown also moves its focus.
+                        e.stopPropagation();
                         setDropdownOpen(true);
                       }
                     }}
                   >
-                    <span className="text-black dark:text-white">{selectedAmount.amount}</span>
-                    <span className="ml-2 rtl:ml-0 rtl:mr-2 flex items-center">
+                    <span id="amount-value" className="text-black dark:text-white">{selectedAmount.amount}</span>
+                    {/* The arrow: red on a tinted chip so it reads as "open me", a short
+                        downward hint on first view (motion-safe only), and a rotation
+                        when open. `!transition-transform` because the global theme
+                        transition rule in globals.css would otherwise win. */}
+                    <span
+                      aria-hidden="true"
+                      onAnimationEnd={() => setArrowHintDone(true)}
+                      className={`ml-2 rtl:ml-0 rtl:mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-app-red/10 dark:bg-app-red/20 group-hover:bg-app-red/15 ${dropdownOpen ? 'bg-app-red/15' : ''} ${!arrowHintDone && !dropdownOpen ? 'motion-safe:animate-nudge' : ''}`}
+                    >
                       <svg
-                        width="22"
-                        height="22"
+                        width="20"
+                        height="20"
                         viewBox="0 0 22 22"
                         fill="none"
                         xmlns="http://www.w3.org/2000/svg"
-                        className={`transition-transform duration-200 text-gray-500 group-hover:text-app-red ${dropdownOpen ? 'rotate-180' : ''}`}
+                        className={`!transition-transform duration-200 ease-out ${dropdownOpen ? 'rotate-180' : ''}`}
                       >
-                        <path d="M6 9L11 14L16 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M6 9L11 14L16 9" stroke="#e73828" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
                   </button>
                   {dropdownOpen && (
-                    <div role="listbox" aria-label={generalData?.settings.amount} className="absolute left-0 right-0 mt-2 z-20 bg-white dark:bg-background-dark border border-app-red rounded-[12px] py-2 flex flex-col max-h-60 overflow-y-auto">
+                    <div id="amount-listbox" role="listbox" aria-labelledby="amount-label" className="absolute left-0 right-0 mt-2 z-20 bg-white dark:bg-background-dark border border-app-red rounded-[12px] py-2 flex flex-col max-h-60 overflow-y-auto scroll-mb-28">
                       {amounts.map((amount: SelectedAmount) => (
                         <button
                           key={amount.id}
