@@ -1,0 +1,88 @@
+/*
+ * Header logo motion: plays on its own, with no hover effect. The logo fades in once
+ * on load, then "breathes" in an endless, slow 6 s loop: it grows a little while a
+ * glow fades in behind it, then eases back, so it reads as something to click.
+ * Only transform and opacity move, so there is no layout shift.
+ *
+ * Everything that moves is inside `prefers-reduced-motion: no-preference`; with
+ * reduced motion the logo is still and keyboard focus keeps the global red outline.
+ * Keyframes start and end at rest, because globals.css jumps reduced-motion
+ * animations to their end.
+ */
+
+.link {
+  display: inline-flex;
+  align-items: center;
+}
+
+.lift {
+  position: relative;
+  display: inline-block;
+  transform-origin: center; /* direction-neutral: same in RTL */
+}
+
+/* Above the glow. */
+.img {
+  position: relative;
+  display: block;
+}
+
+.glow {
+  position: absolute;
+  inset: -20% -10%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(231, 56, 40, 0.22), transparent); /* app-red */
+  opacity: 0;
+}
+
+:global(.dark) .glow {
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.16), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift {
+    /* The load fade starts at 0.6, not 0: an invisible logo would not count as
+       painted (LCP). The breathing starts once the fade has finished. */
+    animation:
+      logo-enter 400ms ease-out backwards,
+      logo-breathe 4s ease-in-out 400ms infinite;
+  }
+
+  .glow {
+    animation: logo-glow 4s ease-in-out 400ms infinite;
+  }
+}
+
+@keyframes logo-enter {
+  from {
+    opacity: 0.6;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* One slow, even breath: grows a little and back, with no pause in between. */
+@keyframes logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+/* The glow fades in and out with the breath. */
+@keyframes logo-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}

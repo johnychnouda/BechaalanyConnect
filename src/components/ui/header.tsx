@@ -1,7 +1,5 @@
 import React, { PropsWithChildren, useState } from "react";
 import PageLayout from "./page-layout";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { useIsMounted } from "@/hooks/use-is-mounted";
 import ButtonLink from "./button-link";
 import ProfileIcon from "@/assets/icons/profile.icon";
 import NavigationMenu from "./navigation-menu";
@@ -12,7 +10,7 @@ import Notification from "./notification";
 import { useNotificationStore } from "@/store/notification.store";
 import { useNotificationCount } from "@/hooks/use-notification-count";
 import { useCreditsBalance, useIsCreditsUpdating } from "@/store/credits.store";
-import Image from "next/image";
+import HeaderLogo from "./header-logo";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { BurgerIcon } from "@/assets/icons/burger.icon";
 import { useLanguage } from "@/hooks/use-language";
@@ -24,8 +22,6 @@ import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/outline";
 
 export default function Header({ children }: PropsWithChildren) {
   const { generalData } = useGlobalContext();
-  const { theme } = useAppTheme();
-  const isMounted = useIsMounted();
   const { isAuthenticated, user, logout } = useAuth();
   const { count } = useNotificationStore();
   useNotificationCount();
@@ -35,11 +31,9 @@ export default function Header({ children }: PropsWithChildren) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Was `if (!isMounted) return null`, which blanked the ENTIRE header (burger,
-  // logo, nav, everything) until hydration on every single page load — a
-  // guaranteed layout jump. The only thing that genuinely needs `isMounted` is
-  // the light/dark logo swap below (next-themes doesn't know the real theme
-  // during SSR); everything else renders immediately.
+  // Was `if (!isMounted) return null`, which blanked the ENTIRE header until
+  // hydration on every page load. Only the light/dark logo swap needs
+  // `isMounted`, and it lives in HeaderLogo; everything else renders immediately.
 
   return (
     <>
@@ -56,20 +50,7 @@ export default function Header({ children }: PropsWithChildren) {
           >
             <BurgerIcon className="text-app-red" />
           </button>
-          <ButtonLink
-            href="/"
-            className="w-[100px] sm:w-[150px] lg:w-[200px] min-w-0"
-          >
-            {isMounted && theme === "dark" ? (
-              generalData?.settings?.full_path?.dark_mode_logo && (
-                <Image src={generalData?.settings?.full_path?.dark_mode_logo} alt="Dark Mode Logo" width={160} height={55} />
-              )
-            ) : (
-              generalData?.settings?.full_path?.logo && (
-                <Image src={generalData?.settings?.full_path?.logo} alt="Logo" width={160} height={55} />
-              )
-            )}
-          </ButtonLink>
+          <HeaderLogo />
           <div className="flex items-center gap-1">
             <ThemeSwitcher />
 
