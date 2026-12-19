@@ -33,6 +33,10 @@ export default function AuthError() {
       en: "Sign-in was cancelled or access was denied.",
       ar: "تم إلغاء تسجيل الدخول أو تم رفض الوصول.",
     },
+    TwoFactorExpired: {
+      en: "Your sign-in expired. Please sign in again.",
+      ar: "انتهت صلاحية تسجيل الدخول. يرجى تسجيل الدخول من جديد.",
+    },
     Configuration: {
       en: "Sign-in is temporarily unavailable. Please try again shortly.",
       ar: "تسجيل الدخول غير متاح مؤقتاً. يرجى المحاولة بعد قليل.",

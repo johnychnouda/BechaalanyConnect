@@ -21,6 +21,8 @@ export type SettingsType = {
   buy_now_button: string;
   user_id_placeholder: string;
   phone_number_placeholder: string;
+  whatsapp_number_label?: string;
+  whatsapp_number_placeholder?: string;
 };
 
 export type MenuItemType = {

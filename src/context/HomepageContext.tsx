@@ -1,3 +1,4 @@
+import { useCatalogAudienceKey } from "@/hooks/use-catalog-audience-key";
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { useRouter } from "next/router";
 import { fetchHomePageData } from "@/services/api.service";
@@ -20,9 +21,10 @@ export const HomepageProvider = ({ children }: { children: ReactNode }) => {
     const [homepageData, setHomepageData] = useState<HomepageDataType | null>(null);
     const [homepageError, setHomepageError] = useState<string | null>(null);
     const router = useRouter();
+    const audienceKey = useCatalogAudienceKey();
 
     useEffect(() => {
-        if (!router.locale) return;
+        if (!router.locale || audienceKey === 'loading') return;
         setHomepageError(null);
         fetchHomePageData(router.locale)
             .then(setHomepageData)
@@ -30,7 +32,7 @@ export const HomepageProvider = ({ children }: { children: ReactNode }) => {
                 console.error('Error fetching homepage data:', err);
                 setHomepageError('homepage_load_failed');
             });
-    }, [router.locale]);
+    }, [router.locale, audienceKey]);
 
     return (
         <HomepageContext.Provider value={{ homepageData, setHomepageData, homepageError }}>

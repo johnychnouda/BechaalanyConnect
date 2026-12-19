@@ -88,6 +88,14 @@ const LOCALISED: Record<string, { en: string; ar: string }> = {
         en: 'A user ID is required for this product.',
         ar: 'معرّف المستخدم مطلوب لهذا المنتج.',
     },
+    recipient_field_required: {
+        en: 'A required detail is missing for this product.',
+        ar: 'هناك معلومة مطلوبة ناقصة لهذا المنتج.',
+    },
+    recipient_invalid: {
+        en: 'One of the details you entered is not valid.',
+        ar: 'إحدى المعلومات التي أدخلتها غير صالحة.',
+    },
     not_found: {
         en: 'We could not find what you were looking for.',
         ar: 'تعذر العثور على ما تبحث عنه.',

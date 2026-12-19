@@ -19,6 +19,9 @@ export interface Order {
   total_price: string;
   recipient_user: string | null;
   recipient_phone_number: string | null;
+  // What checkout asked and what was answered, stored with the order. null on
+  // orders placed before it was recorded.
+  recipient_inputs?: { key: string; kind: string; label: { en?: string; ar?: string }; value: string }[] | null;
   statuses_id: number;
   created_at: string;
   updated_at: string;

@@ -1,3 +1,5 @@
+import { searchProducts } from '@/services/api.service';
+import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -23,6 +25,7 @@ interface Product {
 
 const SearchPage = () => {
     const router = useRouter();
+    const audienceKey = useCatalogAudienceKey();
     const { name: searchTerm } = router.query;
     const [results, setResults] = useState<Product[]>([]);
     const [loading, setLoading] = useState(false);
@@ -41,15 +44,12 @@ const SearchPage = () => {
         }
         setLoading(true);
         setError('');
-        fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${router.locale}/search?name=${encodeURIComponent(searchTerm)}`)
-            .then(res => {
-                if (!res.ok) throw new Error('Failed to fetch');
-                return res.json();
-            })
+        if (audienceKey === 'loading') return; // the catalog depends on who is signed in
+        searchProducts(router.locale || 'en', searchTerm)
             .then((data: Product[]) => setResults(data))
             .catch(() => setError('Error fetching results'))
             .finally(() => setLoading(false));
-    }, [searchTerm, router.locale]);
+    }, [searchTerm, router.locale, audienceKey]);
 
     return (
         <div className="container mx-auto px-4 py-6">

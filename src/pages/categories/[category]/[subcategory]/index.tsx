@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import { type GetServerSideProps } from 'next';
+import { getToken } from 'next-auth/jwt';
 import BackButton from '@/components/ui/back-button';
 import ComingSoon from '@/components/ui/coming-soon';
 import Breadcrumb from '@/components/ui/breadcrumb';
@@ -10,6 +11,7 @@ import { useGlobalContext } from '@/context/GlobalContext';
 import CardSkeleton from '@/components/ui/card-skeleton';
 import SeoHead from '@/components/ui/SeoHead';
 import { useLanguage } from '@/hooks/use-language';
+import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -38,9 +40,10 @@ const SubCategoryPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
+  const audienceKey = useCatalogAudienceKey();
 
   useEffect(() => {
-    if (!router.locale || !categorySlug) return;
+    if (!router.locale || !categorySlug || audienceKey === 'loading') return;
     setIsLoading(true);
     setError(null);
 
@@ -76,7 +79,7 @@ const SubCategoryPage: React.FC = () => {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [router.locale, categorySlug, subcategorySlug, locale]);
+  }, [router.locale, categorySlug, subcategorySlug, locale, audienceKey]);
 
   const shouldRedirectToSingleProduct = useMemo(() => {
     return !isLoading && products && products.length === 1;
@@ -237,7 +240,11 @@ export const getServerSideProps: GetServerSideProps = async context => {
     const locale = context.locale || 'en';
     const { category, subcategory } = context.params as { category: string; subcategory: string };
 
-    const data = await fetchProductsData(locale, category, subcategory);
+    // The catalog depends on who is signed in (user-type visibility), so the redirect
+    // decisions below are made for this customer, and never cached for another.
+    context.res.setHeader('Cache-Control', 'private, no-store');
+    const jwt = await getToken({ req: context.req });
+    const data = await fetchProductsData(locale, category, subcategory, (jwt as { laravelToken?: string } | null)?.laravelToken);
     // A getServerSideProps redirect is NOT locale-prefixed by Next.js.
     const prefix = locale === (context.defaultLocale || 'en') ? '' : `/${locale}`;
 

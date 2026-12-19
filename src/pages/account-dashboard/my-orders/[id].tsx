@@ -135,7 +135,7 @@ export default function OrderDetailPage() {
     );
   }
 
-  const processed = toProcessedOrder(order);
+  const processed = toProcessedOrder(order, locale);
   const isPending = order.statuses_id === PENDING;
   const isRejected = order.statuses_id === 2;
   const isAccepted = order.statuses_id === 1;
@@ -226,7 +226,7 @@ export default function OrderDetailPage() {
               {processed.recipient_info && (
                 <div className="col-span-2 sm:col-span-1">
                   <div className="text-[#8E8E8E] text-xs">{locale === 'en' ? 'Recipient' : 'المستلم'}</div>
-                  <div className="text-[#070707] dark:text-white font-medium break-all">{processed.recipient_info}</div>
+                  <div className="text-[#070707] dark:text-white font-medium break-all"><bdi dir="auto">{processed.recipient_info}</bdi></div>
                 </div>
               )}
             </div>

@@ -171,7 +171,7 @@ export default function ReceiptPreviewModal({
             <div className="mb-6">
               <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{ locale === 'ar' ? 'معلومات المستلم' : 'Recipient Information' }</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
-                {order.recipient_info}
+                <bdi dir="auto">{order.recipient_info}</bdi>
               </p>
             </div>
           )}

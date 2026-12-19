@@ -1,3 +1,5 @@
+import { searchProducts } from '@/services/api.service';
+import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/router';
 
@@ -26,6 +28,7 @@ function SearchModal({ isOpen, setIsOpen }: { isOpen: boolean, setIsOpen: (isOpe
     const [error, setError] = useState('');
     const [showAll, setShowAll] = useState(false);
     const router = useRouter();
+    const audienceKey = useCatalogAudienceKey();
     const inputRef = useRef<HTMLInputElement>(null);
     const modalRef = useRef<HTMLDivElement>(null);
     const MAX_RESULTS = 6;
@@ -44,12 +47,9 @@ function SearchModal({ isOpen, setIsOpen }: { isOpen: boolean, setIsOpen: (isOpe
         }
         setLoading(true);
         setError('');
+        if (audienceKey === 'loading') return;
         const handler = setTimeout(() => {
-            fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${router.locale}/search?name=${encodeURIComponent(searchTerm)}`)
-                .then(res => {
-                    if (!res.ok) throw new Error('Failed to fetch');
-                    return res.json();
-                })
+            searchProducts(router.locale || 'en', searchTerm)
                 .then((data: Product[]) => {
                     setResults(data);
                     setShowAll(data.length > MAX_RESULTS);
@@ -58,7 +58,7 @@ function SearchModal({ isOpen, setIsOpen }: { isOpen: boolean, setIsOpen: (isOpe
                 .finally(() => setLoading(false));
         }, 400);
         return () => clearTimeout(handler);
-    }, [searchTerm]);
+    }, [searchTerm, audienceKey]);
 
     // Focus input when modal opens
     useEffect(() => {

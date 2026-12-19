@@ -10,6 +10,7 @@ import { fetchSubCategoriesData } from '@/services/api.service';
 import CardSkeleton from '@/components/ui/card-skeleton';
 import SeoHead from '@/components/ui/SeoHead';
 import { useLanguage } from '@/hooks/use-language';
+import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -68,6 +69,7 @@ export default function CategoryPage() {
   const { category } = router.query;
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
+  const audienceKey = useCatalogAudienceKey();
   const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
   const [products, setProducts] = useState<CategoryProduct[]>([]);
   const [currentCategory, setCurrentCategory] = useState<string | ''>('');
@@ -75,7 +77,7 @@ export default function CategoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!router.locale || !category) return;
+    if (!router.locale || !category || audienceKey === 'loading') return;
     setIsLoading(true);
     setError(null);
 
@@ -105,7 +107,7 @@ export default function CategoryPage() {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [router.locale, category, locale]);
+  }, [router.locale, category, locale, audienceKey]);
 
   // Subcategories first, then the products listed directly on this category.
   const items = useMemo<CategoryItem[]>(

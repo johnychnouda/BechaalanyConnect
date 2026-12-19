@@ -9,21 +9,25 @@ import ImageWithFallback from '@/components/ui/image-with-fallback';
 import { fetchProductDetails, saveOrder } from '@/services/api.service';
 import ComingSoon from '@/components/ui/coming-soon';
 import { useAuth } from '@/context/AuthContext';
+import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
 import { showError, showSuccess } from '@/utils/toast';
 import { useGlobalContext } from "@/context/GlobalContext";
 import { useCreditOperations } from "@/services/credits.service";
 import SeoHead from "@/components/ui/SeoHead";
 import PendingApprovalModal from "@/components/ui/pending-approval-modal";
 import ConfirmPurchaseModal from "@/components/ui/confirm-purchase-modal";
-import { PRODUCT_TYPE_USER_ID, PRODUCT_TYPE_PHONE, PRODUCT_TYPE_COIN, PRODUCT_TYPE_SOCIAL } from "@/constants/productTypes";
+import { PRODUCT_TYPE_USER_ID, PRODUCT_TYPE_COIN, PRODUCT_TYPE_SOCIAL } from "@/constants/productTypes";
 import { toMessage, insufficientCreditsMessage } from "@/utils/error-message";
 import { useCreditsStore } from "@/store/credits.store";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
 import { Input } from "@/components/ui/primitives/Input";
+import { LebanesePhoneInput } from "@/components/ui/lebanese-phone-input";
+import { parseLebanesePhone } from "@/utils/lebanese-phone";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
 import { formatAmount } from '@/utils/money';
+import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, textFor, validateInput } from '@/utils/recipient-inputs';
 
 interface ProductVariation {
   id: number;
@@ -47,9 +51,15 @@ interface ProductVariation {
   // saveOrder refuses anything outside them.
   min_order_quantity?: number;
   max_order_quantity?: number;
+  // Coin products only: true = a free amount (the counter), false = one fixed quota.
+  // Absent on an older API, which is read as a counter (what every coin product was).
+  is_custom_amount?: boolean;
   // Social Media Services (1xpanel): what the supplier publishes about the
   // service, refreshed by every catalog sync. null for every other product.
   external_details?: ServiceDetails | null;
+  // What checkout asks for when the supplier declares it (Swift: a WhatsApp number).
+  // null/absent = the product type decides. See utils/recipient-inputs.ts.
+  input_fields?: InputSpec[] | null;
   price_variations: PriceVariation[];
 }
 
@@ -97,6 +107,8 @@ interface SelectedAmount {
   maxQty: number | null;
   // Lowest quantity (coins for Coin Recharge) one order may hold; 1 when unbounded.
   minQty: number;
+  // false = a fixed quota (quantity 1), anything else = the typed counter. See showCounter.
+  isCustomAmount: boolean;
   details: ServiceDetails | null;
 }
 
@@ -105,6 +117,7 @@ const ProductPage: React.FC = () => {
   const { deductFromBalance } = useCreditOperations();
   const creditsBalance = useCreditsStore((state) => state.balance);
   const { user, isApproved, balanceStatus } = useAuth();
+  const audienceKey = useCatalogAudienceKey();
   const [showPendingModal, setShowPendingModal] = useState(false);
   const { refreshOrders, generalData } = useGlobalContext();
   const { locale } = useRouter();
@@ -126,7 +139,9 @@ const ProductPage: React.FC = () => {
   const [selectedAmount, setSelectedAmount] = useState<SelectedAmount | null>(null);
   const [recipientPhoneNumber, setRecipientPhoneNumber] = useState('');
   const [recipientUser, setRecipientUser] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{ user?: string; phone?: string }>({});
+  // Extra declared inputs beyond the two primary ones, keyed by the input's key.
+  const [recipientFields, setRecipientFields] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
 
@@ -165,6 +180,7 @@ const ProductPage: React.FC = () => {
       unitLabel: variation.unit_label,
       maxQty: variation.max_order_quantity ?? variation.external_qty_values?.max ?? null,
       minQty: Math.max(1, Number(variation.min_order_quantity) || 1),
+      isCustomAmount: variation.is_custom_amount !== false,
       details: variation.external_details ?? null,
     }),
     [userTypeId]
@@ -174,7 +190,7 @@ const ProductPage: React.FC = () => {
 
 
   useEffect(() => {
-    if (!router.locale || !categorySlug) return;
+    if (!router.locale || !categorySlug || audienceKey === 'loading') return;
     setIsLoading(true);
     setError(null);
     fetchProductDetails(router.locale, categorySlug as string, subcategorySlug as string, productSlug as string)
@@ -207,7 +223,7 @@ const ProductPage: React.FC = () => {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [router.locale, categorySlug, subcategorySlug, productSlug]);
+  }, [router.locale, categorySlug, subcategorySlug, productSlug, audienceKey]);
 
 
   // Keep the selected variation in sync with freshly fetched data (e.g. after a
@@ -253,10 +269,10 @@ const ProductPage: React.FC = () => {
 
   // The dropdown is shown only when there is a real choice. A single variation is
   // already selected by the re-sync effect above, so it renders as plain text.
-  // Coin Recharge never shows it (one per-block rate). Counted at render time:
-  // supplier stock can change the number of variations between visits.
-  const showVariationPicker =
-    product?.product_type_id !== PRODUCT_TYPE_COIN && productVariations.length > 1;
+  // A coin product with several rows (fixed quotas next to a custom counter) shows it
+  // too; a coin product with one row shows neither picker nor static row. Counted at
+  // render time: supplier stock can change the number of variations between visits.
+  const showVariationPicker = productVariations.length > 1;
   useEffect(() => {
     if (!showVariationPicker) setDropdownOpen(false);
   }, [showVariationPicker]);
@@ -421,7 +437,12 @@ const ProductPage: React.FC = () => {
   const pricingUnit = selectedAmount.unitAmount && selectedAmount.unitAmount > 0 ? selectedAmount.unitAmount : 1;
   // Supplier sells this one unit at a time — no stepper, and the order is pinned
   // to 1 regardless of any stale quantity state.
-  const qtyLocked = !isProrated && selectedAmount.maxQty === 1;
+  // A coin product can also hold fixed quotas (is_custom_amount false): sold as one, no
+  // typed amount. Social services always type a quantity. `isProrated` stays product-level
+  // on purpose: it must mirror OrderPlacement::totalFor(), which charges a fixed quota
+  // through the same per-unit formula with a quantity of 1.
+  const showCounter = isSocial || (isCoin && selectedAmount.isCustomAmount);
+  const qtyLocked = (!isProrated || !showCounter) && selectedAmount.maxQty === 1;
   const total = isProrated
     ? Math.ceil(Number(((selectedAmount.price * quantity) / pricingUnit * 1000).toFixed(6))) / 1000
     // Rounded to the cent like the server's total: 0.07 * 3 is 0.21000000000000002, which
@@ -430,8 +451,16 @@ const ProductPage: React.FC = () => {
   const coinUnitLabel = isSocial ? '' : selectedAmount.unitLabel || (locale === 'ar' ? 'كوينز' : 'Coins');
   const withUnit = (n: number) => `${fmt(n)} ${coinUnitLabel}`.trim();
   const fmt = (n: number) => n.toLocaleString('en-US');
+  // In a coin product's dropdown a counter row reads "Custom amount (2,500 - 1,000,000 Coins)";
+  // a fixed quota keeps its own name.
+  // Several counters on one product keep their own names, so they stay tellable apart.
+  const counterRows = amounts.filter((a) => a.isCustomAmount).length;
+  const amountLabel = (a: SelectedAmount) =>
+    isCoin && a.isCustomAmount
+      ? `${counterRows > 1 ? a.amount : locale === 'ar' ? 'مبلغ مخصص' : 'Custom amount'}${a.maxQty != null ? ` (${fmt(a.minQty)} - ${fmt(a.maxQty)} ${coinUnitLabel})` : ''}`
+      : a.amount;
   // Shown live under the coin field and blocks Buy — nothing is silently clamped.
-  const coinError = !isProrated
+  const coinError = !showCounter
     ? undefined
     : coinInput === '' || quantity < 1
       ? (isSocial
@@ -463,9 +492,23 @@ const ProductPage: React.FC = () => {
   // retry: 1 gives up, and nothing ever set the balance after that).
   const cannotAfford = Boolean(user) && balanceStatus === 'known' && currentBalance < total;
   const balanceCheckFailed = Boolean(user) && balanceStatus === 'error';
-  const coinAmount = isProrated ? quantity : 0;
+  const coinAmount = showCounter ? quantity : 0;
 
   const selectedProductVariation = productVariations.find((variation) => variation.id === selectedAmount?.id);
+
+  // Everything checkout asks for on this variation, and helpers to read/write each value.
+  // Links render in their own block above the counter, so they are filtered out of the
+  // generic list below.
+  const inputSpecs = inputsFor(product?.product_type_id, selectedProductVariation?.input_fields);
+  const formInputs = inputSpecs.filter((spec) => spec.kind !== 'link');
+  const valueOf = (key: string) =>
+    key === PRIMARY_USER ? recipientUser : key === PRIMARY_PHONE ? recipientPhoneNumber : recipientFields[key] ?? '';
+  const setValueOf = (key: string, value: string) => {
+    if (key === PRIMARY_USER) setRecipientUser(value);
+    else if (key === PRIMARY_PHONE) setRecipientPhoneNumber(value);
+    else setRecipientFields((prev) => ({ ...prev, [key]: value }));
+    if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
 
   // The selected variation's description is rich HTML (CMS rich-textbox) and may be
   // empty (e.g. "<p></p>" / "&nbsp;"); only render the section when it has real content.
@@ -508,14 +551,13 @@ const ProductPage: React.FC = () => {
     // these are now inline errors on the field itself.
     if (coinError) return;
 
-    const errors: { user?: string; phone?: string } = {};
-    if ((product?.product_type_id === PRODUCT_TYPE_USER_ID || isProrated) && !recipientUser.trim()) {
-      errors.user = isSocial
-        ? (locale === 'en' ? 'Please enter a link' : 'الرجاء إدخال الرابط')
-        : (locale === 'en' ? 'Please enter a User ID' : 'الرجاء إدخال رقم المستخدم');
-    }
-    if (product?.product_type_id === PRODUCT_TYPE_PHONE && !recipientPhoneNumber.trim()) {
-      errors.phone = locale === 'en' ? 'Please enter a Phone Number' : 'الرجاء إدخال رقم الهاتف';
+    const errors: Record<string, string | undefined> = {};
+    for (const spec of inputSpecs) {
+      const problem = validateInput(spec, valueOf(spec.key));
+      if (problem) {
+        const text = textFor(spec, locale || 'en', generalData?.settings);
+        errors[spec.key] = problem === 'required' ? text.required : text.invalid;
+      }
     }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
@@ -529,14 +571,18 @@ const ProductPage: React.FC = () => {
       const placedOrder = await saveOrder(router.locale || 'en', {
         product_variation_id: selectedProductVariation?.id || 0,
         quantity: qtyLocked ? 1 : quantity,
-        recipient_phone_number: recipientPhoneNumber,
+        recipient_phone_number: parseLebanesePhone(recipientPhoneNumber)?.national ?? recipientPhoneNumber,
         recipient_user: recipientUser,
+        // Only the extra inputs this variation actually asks for.
+        recipient_fields: Object.fromEntries(
+          inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => [spec.key, recipientFields[spec.key] ?? ''])
+        ),
       });
 
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
       const productName = selectedProductVariation?.name || product?.name || 'Product';
-      const orderDetail = isProrated
+      const orderDetail = showCounter
         ? `${coinAmount.toLocaleString(locale)} ${isCoin ? selectedAmount.unitLabel || '' : ''}`.trim()
         : `Qty: ${quantity}`;
       deductFromBalance(total, `Purchase of ${productName} (${orderDetail}) for $${formatAmount(total)}`);
@@ -545,6 +591,7 @@ const ProductPage: React.FC = () => {
       // Reset form fields after successful submission
       setRecipientPhoneNumber('');
       setRecipientUser('');
+      setRecipientFields({});
       setQuantity(selectedAmount.minQty);
       setCoinInput(String(selectedAmount.minQty));
       setSubmitLoading(false);
@@ -679,7 +726,7 @@ const ProductPage: React.FC = () => {
                       }
                     }}
                   >
-                    <span id="amount-value" className="text-black dark:text-white">{selectedAmount.amount}</span>
+                    <span id="amount-value" className="text-black dark:text-white">{amountLabel(selectedAmount)}</span>
                     {/* The arrow: red on a tinted chip so it reads as "open me", a short
                         downward hint on first view (motion-safe only), and a rotation
                         when open. `!transition-transform` because the global theme
@@ -712,7 +759,7 @@ const ProductPage: React.FC = () => {
                           className={`text-start px-4 py-2 text-[16px] font-normal uppercase cursor-pointer ${amount.id === selectedAmount.id ? 'bg-app-red/10 text-black dark:text-white font-bold' : 'text-black dark:text-white'} hover:bg-app-red/20 transition-all rounded-[8px]`}
                           onClick={() => { setSelectedAmount(amount); setDropdownOpen(false); dropdownTriggerRef.current?.focus(); }}
                         >
-                          {amount.amount}
+                          {amountLabel(amount)}
                         </button>
                       ))}
                     </div>
@@ -757,7 +804,7 @@ const ProductPage: React.FC = () => {
               {isSocial && (
                 <FormField
                   label={linkHint ? `${linkLabel} (${linkHint})` : linkLabel}
-                  error={fieldErrors.user}
+                  error={fieldErrors[PRIMARY_USER]}
                 >
                   <Input
                     id="recipient_user"
@@ -769,7 +816,7 @@ const ProductPage: React.FC = () => {
                     value={recipientUser}
                     onChange={(e) => {
                       setRecipientUser(e.target.value);
-                      if (fieldErrors.user) setFieldErrors((prev) => ({ ...prev, user: undefined }));
+                      if (fieldErrors[PRIMARY_USER]) setFieldErrors((prev) => ({ ...prev, [PRIMARY_USER]: undefined }));
                     }}
                     placeholder="https://"
                   />
@@ -779,7 +826,7 @@ const ProductPage: React.FC = () => {
               {/* Typed amount — Coin Recharge (coins) and Social Media Services
                   (followers, views, …): the customer types the real number (no
                   blocks, no multiples), within the min/max. */}
-              {isProrated && (
+              {showCounter && (
                 <FormField
                   label={
                     isSocial
@@ -894,44 +941,56 @@ const ProductPage: React.FC = () => {
                 </p>
               )}
 
-              {/* Product Type */}
-              {/* User ID input — required for Direct Recharge and Coin Recharge products.
-                  Was a toast-on-submit; validation now surfaces inline via
-                  FormField, which also wires aria-invalid/aria-describedby —
-                  neither existed on any recipient field before. */}
-              {(product?.product_type_id === PRODUCT_TYPE_USER_ID || isCoin) && (
-                <FormField label={generalData?.settings.user_id_label} error={fieldErrors.user}>
-                  <Input
-                    id="recipient_user"
-                    name="recipient_user"
-                    type="text"
-                    value={recipientUser}
-                    onChange={(e) => {
-                      setRecipientUser(e.target.value);
-                      if (fieldErrors.user) setFieldErrors((prev) => ({ ...prev, user: undefined }));
-                    }}
-                    placeholder={generalData?.settings.user_id_placeholder}
-                  />
-                </FormField>
-              )}
+              {/* What checkout asks for — one field per input spec: a user ID, a phone number,
+                  a WhatsApp number (Swift), or an extra input the supplier declares. Validation
+                  surfaces inline via FormField, which wires aria-invalid/aria-describedby. */}
+              {formInputs.map((spec) => {
+                const text = textFor(spec, locale || 'en', generalData?.settings);
+                const isPhoneLike = spec.kind === 'whatsapp';
 
-              {/* Phone number input — Telecommunication Charge products */}
-              {product?.product_type_id === PRODUCT_TYPE_PHONE && (
-                <FormField label={generalData?.settings.phone_number_label} error={fieldErrors.phone}>
-                  <Input
-                    id="recipient_phone_number"
-                    name="recipient_phone_number"
-                    type="tel"
-                    value={recipientPhoneNumber}
-                    onChange={(e) => {
-                      setRecipientPhoneNumber(e.target.value);
-                      if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
-                    }}
-                    className="text-start"
-                    placeholder={generalData?.settings.phone_number_placeholder}
-                  />
-                </FormField>
-              )}
+                return (
+                  <FormField key={spec.key} label={text.label} error={fieldErrors[spec.key]}>
+                    {spec.kind === 'select' ? (
+                      <select
+                        id={spec.key}
+                        name={spec.key}
+                        value={valueOf(spec.key)}
+                        onChange={(e) => setValueOf(spec.key, e.target.value)}
+                        className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-black dark:text-white"
+                      >
+                        <option value="" />
+                        {(spec.options ?? []).map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label[locale === 'ar' ? 'ar' : 'en'] ?? option.label.en ?? option.value}
+                          </option>
+                        ))}
+                      </select>
+                    ) : spec.kind === 'phone' ? (
+                      <LebanesePhoneInput
+                        id={spec.key}
+                        name={spec.key}
+                        value={valueOf(spec.key)}
+                        onChange={(value) => setValueOf(spec.key, value)}
+                        placeholder={text.placeholder}
+                        locale={locale}
+                      />
+                    ) : (
+                      <Input
+                        id={spec.key}
+                        name={spec.key}
+                        type={isPhoneLike ? 'tel' : 'text'}
+                        inputMode={spec.kind === 'number' ? 'numeric' : isPhoneLike ? 'tel' : undefined}
+                        autoComplete={isPhoneLike ? 'tel' : 'off'}
+                        dir={isPhoneLike ? 'ltr' : undefined}
+                        value={valueOf(spec.key)}
+                        onChange={(e) => setValueOf(spec.key, e.target.value)}
+                        className={isPhoneLike ? 'text-start' : undefined}
+                        placeholder={text.placeholder}
+                      />
+                    )}
+                  </FormField>
+                );
+              })}
 
               {/* Total — blurred until the account's identity is verified */}
               <div className="flex justify-between items-center bg-app-red/5 rounded-xl px-4 py-3 mt-1">
@@ -1090,24 +1149,17 @@ const ProductPage: React.FC = () => {
           locale={router.locale || 'en'}
           productName={product?.name || ''}
           variationName={selectedAmount.amount}
-          recipientLabel={
-            product?.product_type_id === PRODUCT_TYPE_PHONE
-              ? generalData?.settings.phone_number_label
-              : isSocial
-                ? linkLabel
-                : generalData?.settings.user_id_label
-          }
-          recipientValue={
-            product?.product_type_id === PRODUCT_TYPE_PHONE
-              ? recipientPhoneNumber
-              : (product?.product_type_id === PRODUCT_TYPE_USER_ID || isProrated)
-                ? recipientUser
-                : undefined
-          }
+          recipientLines={inputSpecs
+            .map((spec) => ({
+              label: textFor(spec, locale || 'en', generalData?.settings).label,
+              value: spec.kind === 'phone' ? (parseLebanesePhone(valueOf(spec.key))?.display ?? valueOf(spec.key).trim()) : valueOf(spec.key).trim(),
+              ltr: spec.kind === 'phone' || spec.kind === 'whatsapp',
+            }))
+            .filter((line) => line.value !== '')}
           quantity={qtyLocked ? 1 : quantity}
           unitPrice={selectedAmount.price}
-          coinLabel={isProrated ? withUnit(quantity) : undefined}
-          coinRate={isSocial ? socialRate : isCoin ? `${fmt(pricingUnit)} ${coinUnitLabel} = $${formatAmount(selectedAmount.price)}` : undefined}
+          coinLabel={showCounter ? withUnit(quantity) : undefined}
+          coinRate={isSocial ? socialRate : showCounter ? `${fmt(pricingUnit)} ${coinUnitLabel} = $${formatAmount(selectedAmount.price)}` : undefined}
           total={total}
           currentBalance={currentBalance}
         />

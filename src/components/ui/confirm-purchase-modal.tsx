@@ -11,11 +11,11 @@ interface ConfirmPurchaseModalProps {
   locale?: string;
   productName: string;
   variationName: string;
-  /** The recipient value exactly as it will be sent — a User ID or phone
-   *  number the customer typed by hand. Echoing it back is the one place a
-   *  typo can still be caught before credits are spent on it. */
-  recipientLabel?: string;
-  recipientValue?: string;
+  /** What the customer typed for each input checkout asked for (a User ID, a
+   *  phone or WhatsApp number, a link, …), exactly as it will be sent. Echoing
+   *  it back is the one place a typo can still be caught before credits are
+   *  spent on it. */
+  recipientLines?: { label: string; value: string; /** numbers read left-to-right, also on the Arabic page */ ltr?: boolean }[];
   quantity: number;
   unitPrice: number;
   /** Coin Recharge: "25,000 Coins" and "1,000 Coins = $0.13" replace the
@@ -41,8 +41,7 @@ export default function ConfirmPurchaseModal({
   locale = 'en',
   productName,
   variationName,
-  recipientLabel,
-  recipientValue,
+  recipientLines = [],
   quantity,
   unitPrice,
   coinLabel,
@@ -64,13 +63,9 @@ export default function ConfirmPurchaseModal({
       <div className="w-full flex flex-col gap-3 text-sm">
         <Row label={isArabic ? 'المنتج' : 'Product'} value={productName} />
         <Row label={isArabic ? 'الفئة' : 'Variation'} value={variationName} />
-        {recipientValue && (
-          <Row
-            label={recipientLabel ?? (isArabic ? 'المستلم' : 'Recipient')}
-            value={recipientValue}
-            emphasize
-          />
-        )}
+        {recipientLines.map((line) => (
+          <Row key={line.label} label={line.label} value={line.value} emphasize ltr={line.ltr} />
+        ))}
         {coinLabel ? (
           <>
             <Row label={isArabic ? 'الكمية' : 'Amount'} value={coinLabel} emphasize />
@@ -96,7 +91,7 @@ export default function ConfirmPurchaseModal({
         />
       </div>
 
-      {recipientValue && (
+      {recipientLines.length > 0 && (
         <p className="w-full text-xs text-neutral-400 dark:text-gray-400 mt-3 text-center">
           {isArabic
             ? 'يرجى التأكد من صحة المستلم أعلاه — لا يمكن التراجع عن الطلب بعد الإرسال.'
@@ -116,7 +111,7 @@ export default function ConfirmPurchaseModal({
   );
 }
 
-function Row({ label, value, bold, emphasize }: { label: string; value: string; bold?: boolean; emphasize?: boolean }) {
+function Row({ label, value, bold, emphasize, ltr }: { label: string; value: string; bold?: boolean; emphasize?: boolean; ltr?: boolean }) {
   return (
     <div className="flex justify-between items-baseline gap-3">
       <span className="text-neutral-400 dark:text-gray-400">{label}</span>
@@ -129,7 +124,7 @@ function Row({ label, value, bold, emphasize }: { label: string; value: string; 
             : 'text-app-black dark:text-white text-end break-all'
         }
       >
-        {value}
+        {ltr ? <bdi dir="ltr">{value}</bdi> : value}
       </span>
     </div>
   );
