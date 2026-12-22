@@ -55,7 +55,49 @@ const proxyHeaders = (request: NextApiRequest): Record<string, string> => {
         : {};
 };
 
-const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
+// Two-factor. The challenge (a short-lived opaque token from Laravel) and the "remember this
+// browser" token live in httpOnly cookies on this domain, scoped to /api/auth: JavaScript on
+// the page cannot read them and they never appear in a URL.
+const CHALLENGE_COOKIE = 'bc.2fa-challenge';
+const DEVICE_COOKIE = 'bc.2fa-device';
+const CHALLENGE_MAX_AGE = 600;
+const DEVICE_MAX_AGE = 30 * 24 * 60 * 60;
+
+const appendCookie = (response: NextApiResponse, name: string, value: string, maxAge: number) => {
+    const secure = (process.env.NEXTAUTH_URL || '').startsWith('https');
+    const cookie = `${name}=${encodeURIComponent(value)}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+    const existing = response.getHeader('Set-Cookie');
+    const list = Array.isArray(existing) ? existing : existing ? [String(existing)] : [];
+    response.setHeader('Set-Cookie', [...list, cookie]);
+};
+
+const readCookie = (request: NextApiRequest, name: string): string | undefined => request.cookies?.[name];
+
+type LaravelUser = {
+    id: string | number;
+    email: string;
+    name?: string;
+    username?: string;
+    role?: string;
+    user_types_id?: number;
+    verification_status?: 'unsubmitted' | 'pending' | 'approved' | 'rejected';
+};
+
+const slimIdentity = (user: LaravelUser) => ({
+    id: user.id.toString(),
+    email: user.email,
+    name: user.name || user.username,
+    role: user.role,
+    user_types_id: user.user_types_id,
+    verification_status: user.verification_status,
+});
+
+const buildOptions = (request: NextApiRequest, response: NextApiResponse): NextAuthOptions => {
+    // The Google sign-in is finished in the signIn callback, so it can redirect to the
+    // two-factor page without a session. The jwt callback of the same request reads this.
+    let googleResult: { token: string; user: LaravelUser } | null = null;
+
+    return {
     providers: [
         GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -80,7 +122,7 @@ const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
                     const lang = requested === 'ar' ? 'ar' : 'en';
                     
                     // Use locale-aware login endpoint
-                    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${lang}/login`, {
+                    const apiResponse = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${lang}/login`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -91,14 +133,22 @@ const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
                             email: credentials.email,
                             password: credentials.password,
                             lang: lang,
+                            device_token: readCookie(request, DEVICE_COOKIE),
                         }),
                         // Password and proxy secret go to this URL and nowhere else.
                         redirect: 'error',
                     });
 
-                    if (response.ok) {
-                        const data = await response.json();
-                        
+                    if (apiResponse.ok) {
+                        const data = await apiResponse.json();
+
+                        // The account has two-factor on: hold the challenge in a cookie and let
+                        // the sign-in page send the customer to the code screen.
+                        if (data?.two_factor_required && data?.challenge) {
+                            appendCookie(response, CHALLENGE_COOKIE, data.challenge, CHALLENGE_MAX_AGE);
+                            throw new Error('TwoFactorRequired');
+                        }
+
                         const { token, user } = data;
 
                         if (!token || !user) {
@@ -126,7 +176,7 @@ const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
                         };
                     } else {
                         // Try to extract error message from Laravel
-                        const errorData = await response.json().catch(() => ({}));
+                        const errorData = await apiResponse.json().catch(() => ({}));
                         const message = errorData?.message || 'Login failed. Please try again.';
                         throw new Error(message);
                     }
@@ -140,58 +190,102 @@ const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
                 }
             }
         }),
-    ],
-    callbacks: {
-        async jwt({ token, user, account, trigger, session }) {
-            // Handle Google OAuth
-            if (account?.provider === "google" && user) {
-                // Send the signed Google ID token, NOT the profile fields.
-                //
-                // This used to post { email, username, google_id } as plain values,
-                // and the backend minted a Sanctum token for whichever account
-                // matched. Since /auth/google-sync is a public endpoint, anyone could
-                // post a victim's email address and be handed a working token for
-                // that account. The backend now verifies this token's signature,
-                // issuer, audience and expiry against Google's published keys and
-                // reads the identity out of the verified claims.
-                if (!account.id_token) {
-                    throw new Error('GoogleSignInFailed');
-                }
+        CredentialsProvider({
+            id: 'two-factor',
+            name: 'two-factor',
+            credentials: {
+                code: { label: 'Code', type: 'text' },
+                remember: { label: 'Remember', type: 'text' },
+                lang: { label: 'Language', type: 'text' },
+            },
+            async authorize(credentials) {
+                const challenge = readCookie(request, CHALLENGE_COOKIE);
+                if (!challenge) throw new Error('TwoFactorExpired');
+                if (!credentials?.code) throw new Error('TwoFactorInvalid');
+                const lang = credentials.lang === 'ar' ? 'ar' : 'en';
 
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/google-sync`, {
+                const apiResponse = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${lang}/two-factor/challenge`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
+                        'Accept-Language': lang,
                         ...proxyHeaders(request),
                     },
-                    body: JSON.stringify({ id_token: account.id_token }),
+                    body: JSON.stringify({
+                        challenge,
+                        code: credentials.code,
+                        remember_device: credentials.remember === 'true',
+                    }),
+                    redirect: 'error',
                 });
 
-                if (!response.ok) {
-                    // Previously this failure was only console.error'd and the flow
-                    // continued, producing a session with no laravelToken: the user
-                    // appeared signed in while every API call went out unauthenticated,
-                    // so the site looked broken with no explanation. Throwing sends
-                    // them to pages.error instead.
-                    throw new Error('GoogleSignInFailed');
+                const data = await apiResponse.json().catch(() => ({}));
+                if (apiResponse.status === 422) throw new Error(`TwoFactorInvalid:${data?.attempts_left ?? ''}`);
+                if (apiResponse.status === 429) throw new Error('TwoFactorThrottled');
+                if (!apiResponse.ok || !data?.token || !data?.user) {
+                    // Expired, spent, or the account changed: start again.
+                    appendCookie(response, CHALLENGE_COOKIE, '', 0);
+                    throw new Error('TwoFactorExpired');
                 }
 
-                const { token: laravelToken, user: laravelUser } = await response.json();
-                token.laravelToken = laravelToken;
-                // Identity only — same slim shape as the credentials path.
-                token.laravelUser = {
-                    id: laravelUser.id.toString(),
-                    email: laravelUser.email,
-                    name: laravelUser.name || laravelUser.username,
-                    role: laravelUser.role,
-                    user_types_id: laravelUser.user_types_id,
-                    verification_status: laravelUser.verification_status,
-                };
+                appendCookie(response, CHALLENGE_COOKIE, '', 0);
+                if (data.device_token) {
+                    appendCookie(response, DEVICE_COOKIE, data.device_token, DEVICE_MAX_AGE);
+                }
+
+                const identityData = slimIdentity(data.user);
+                return { ...identityData, laravelToken: data.token, laravelUser: identityData };
+            },
+        }),
+    ],
+    callbacks: {
+        async signIn({ account }) {
+            if (account?.provider !== 'google') return true;
+
+            // Send the signed Google ID token, NOT the profile fields (see the note in jwt below).
+            if (!account.id_token) throw new Error('GoogleSignInFailed');
+
+            const apiResponse = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/google-sync`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    ...proxyHeaders(request),
+                },
+                body: JSON.stringify({ id_token: account.id_token, device_token: readCookie(request, DEVICE_COOKIE) }),
+            });
+            // A failure here used to leave a session with no laravelToken (signed in, every call
+            // unauthenticated). Throwing sends them to pages.error instead.
+            if (!apiResponse.ok) throw new Error('GoogleSignInFailed');
+
+            const data = await apiResponse.json();
+            if (data?.two_factor_required && data?.challenge) {
+                appendCookie(response, CHALLENGE_COOKIE, data.challenge, CHALLENGE_MAX_AGE);
+                const prefix = readCookie(request, 'NEXT_LOCALE') === 'ar' ? '/ar' : '';
+                const base = (process.env.NEXTAUTH_URL || '').replace(/\/$/, '');
+                // Returning a string redirects there and creates no session.
+                return `${base}${prefix}/auth/two-factor`;
+            }
+            if (!data?.token || !data?.user) throw new Error('GoogleSignInFailed');
+
+            googleResult = { token: data.token, user: data.user };
+            return true;
+        },
+        async jwt({ token, user, account, trigger, session }) {
+            // Handle Google OAuth: the Laravel call was made in the signIn callback above.
+            // It posts the signed Google ID token, NOT profile fields: the backend verifies its
+            // signature, issuer, audience and expiry, and reads the identity from the verified claims.
+            if (account?.provider === "google" && user) {
+                if (!googleResult) {
+                    throw new Error('GoogleSignInFailed');
+                }
+                token.laravelToken = googleResult.token;
+                token.laravelUser = slimIdentity(googleResult.user);
             }
 
             // Handle credentials login
-            if (account?.provider === "credentials" && user) {
+            if ((account?.provider === "credentials" || account?.provider === "two-factor") && user) {
                 token.laravelToken = (user as { laravelToken?: string }).laravelToken;
                 token.laravelUser = (user as { laravelUser?: Record<string, unknown> }).laravelUser;
             }
@@ -245,8 +339,9 @@ const buildOptions = (request: NextApiRequest): NextAuthOptions => ({
     },
     secret: process.env.NEXTAUTH_SECRET,
     debug: process.env.NODE_ENV === 'development',
-});
+    };
+};
 
 export default function auth(req: NextApiRequest, res: NextApiResponse) {
-    return NextAuth(req, res, buildOptions(req));
+    return NextAuth(req, res, buildOptions(req, res));
 }

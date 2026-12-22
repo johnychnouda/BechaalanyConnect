@@ -6,6 +6,7 @@ import { useGlobalContext } from "@/context/GlobalContext";
 import { updateUserInfo, fetchCurrentUser, updateUserPassword } from "@/services/api.service";
 import { useLanguage } from "@/hooks/use-language";
 import { toast } from "react-toastify";
+import TwoFactorCard from "@/components/dashboard/two-factor-card";
 
 interface DropdownOption {
   value: string;
@@ -497,6 +498,7 @@ export default function AccountSettings() {
                 </div>
               </form>
             )}
+            <TwoFactorCard />
           </div>
         </div>
       </div>

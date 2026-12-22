@@ -9,6 +9,7 @@ import DashboardLayout from '@/components/ui/dashboard-layout';
 import { Button } from '@/components/ui/primitives/Button';
 import api from '@/utils/api';
 import { formatDateTime, formatDateHeading } from '@/utils/date';
+import { formatAmount } from '@/utils/money';
 
 /**
  * The single source of truth for how a notification's `type` (from
@@ -32,7 +33,7 @@ function deriveNotificationDisplay(
   notification: { type?: string; amount?: number | string; message?: string },
   isArabic: boolean
 ): { status: 'success' | 'rejected'; title: string; description: string } {
-  const amount = notification.amount;
+  const amount = formatAmount(notification.amount);
 
   switch (notification.type) {
     case 'credit_approved':

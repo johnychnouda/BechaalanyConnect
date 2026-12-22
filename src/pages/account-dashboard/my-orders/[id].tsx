@@ -17,6 +17,7 @@ import { toProcessedOrder } from '@/utils/order';
 import { useLanguage } from '@/hooks/use-language';
 import { useGlobalContext } from '@/context/GlobalContext';
 import type { Order } from '@/context/AuthContext';
+import { formatAmount } from '@/utils/money';
 
 const PENDING = 3;
 
@@ -134,7 +135,7 @@ export default function OrderDetailPage() {
     );
   }
 
-  const processed = toProcessedOrder(order);
+  const processed = toProcessedOrder(order, locale);
   const isPending = order.statuses_id === PENDING;
   const isRejected = order.statuses_id === 2;
   const isAccepted = order.statuses_id === 1;
@@ -219,13 +220,13 @@ export default function OrderDetailPage() {
               {unitPrice >= 0.01 && (
                 <div>
                   <div className="text-[#8E8E8E] text-xs">{locale === 'en' ? 'Unit price' : 'سعر الوحدة'}</div>
-                  <div className="text-[#070707] dark:text-white font-medium">${unitPrice.toFixed(3)}</div>
+                  <div className="text-[#070707] dark:text-white font-medium">${formatAmount(unitPrice)}</div>
                 </div>
               )}
               {processed.recipient_info && (
                 <div className="col-span-2 sm:col-span-1">
                   <div className="text-[#8E8E8E] text-xs">{locale === 'en' ? 'Recipient' : 'المستلم'}</div>
-                  <div className="text-[#070707] dark:text-white font-medium break-all">{processed.recipient_info}</div>
+                  <div className="text-[#070707] dark:text-white font-medium break-all"><bdi dir="auto">{processed.recipient_info}</bdi></div>
                 </div>
               )}
             </div>

@@ -56,13 +56,28 @@ const PUBLIC_ENDPOINT_SEGMENTS = [
     'general',
     'home',
     'categories',
+    'search',
     'about',
     'contact',
     'credit-types',
     'contact-form-submit',
 ];
 
+// Public endpoints whose answer depends on who asks (an admin can restrict a product or a
+// variation to some user types). The token is sent when there is a session; a guest, or an
+// expired token, still gets the public catalog.
+const OPTIONAL_AUTH_SEGMENTS = ['home', 'categories', 'search'];
+
 const LOCALES = ['en', 'ar'];
+
+const firstSegment = (url?: string): string | undefined => {
+    if (!url) return undefined;
+    const segments = url.split('?')[0].replace(/^\//, '').split('/');
+    return LOCALES.includes(segments[0]) ? segments[1] : segments[0];
+};
+
+const isOptionalAuthEndpoint = (url?: string): boolean =>
+    OPTIONAL_AUTH_SEGMENTS.includes(firstSegment(url) ?? '');
 
 const isPublicEndpoint = (url?: string): boolean => {
     if (!url) return false;
@@ -106,7 +121,7 @@ api.interceptors.request.use(
             'en';
 
         // Only get session for authenticated endpoints
-        if (!isPublicEndpoint(config.url)) {
+        if (!isPublicEndpoint(config.url) || isOptionalAuthEndpoint(config.url)) {
             const session = await getCachedSession();
             if (session?.laravelToken) {
                 config.headers.Authorization = `Bearer ${session.laravelToken}`;

@@ -100,8 +100,8 @@ export default function MyOrders() {
       return [];
     }
 
-    return orders.map(toProcessedOrder);
-  }, [orders]);
+    return orders.map((order) => toProcessedOrder(order, locale));
+  }, [orders, locale]);
 
 
   const [activeFilter, setActiveFilter] = useState<string>("all");

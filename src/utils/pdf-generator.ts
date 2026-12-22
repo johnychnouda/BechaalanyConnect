@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ProcessedOrder } from '@/components/dashboard/orderRow';
+import { formatAmount } from '@/utils/money';
 
 type JsPdfExtras = {
     addFileToVFS: (filename: string, data: string) => void;
@@ -155,8 +156,8 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
             [`${isArabic ? 'النوع' : 'Variation'}`, orderData.productVariation],
             [`${isArabic ? 'الكمية' : 'Quantity'}`, orderData.quantity.toString()],
             [`${isArabic ? 'معلومات المستلم' : 'Recipient Information'}`, orderData.recipientInfo],
-            [`${isArabic ? 'سعر الوحدة' : 'Unit Price'}`, `$${orderData.unitPrice.toFixed(3)}`],
-            [`${isArabic ? 'السعر الإجمالي' : 'Total Price'}`, `$${orderData.totalPrice.toFixed(3)}`]
+            [`${isArabic ? 'سعر الوحدة' : 'Unit Price'}`, `$${formatAmount(orderData.unitPrice)}`],
+            [`${isArabic ? 'السعر الإجمالي' : 'Total Price'}`, `$${formatAmount(orderData.totalPrice)}`]
         ];
         const tableData = isArabic
             ? rawRows.map(([label, value]) => [value, label]) // reverse columns for RTL: Details | Item

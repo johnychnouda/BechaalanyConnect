@@ -57,9 +57,17 @@ module.exports = {
           '0%, 100%': { opacity: 1 },
           '50%': { opacity: 0.5 },
         },
+        // The product page's variation dropdown arrow: a small downward hint. Ends on
+        // its resting frame, so nothing is left offset when it stops.
+        nudge: {
+          '0%, 100%': { transform: 'translateY(0)', opacity: 1 },
+          '50%': { transform: 'translateY(3px)', opacity: 0.7 },
+        },
       },
       animation: {
         pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        // Finite (3 × 1.2 s) so it never needs a pause control.
+        nudge: 'nudge 1.2s ease-in-out 3',
       },
     },
   },

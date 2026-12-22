@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm, FieldValues } from "react-hook-form";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 import { useRouter } from "next/router";
-import { getSession } from "next-auth/react";
+import { goAfterLogin } from "@/utils/post-login-redirect";
 import PageLayout from "@/components/ui/page-layout";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { Button } from "@/components/ui/primitives/Button";
@@ -84,34 +84,14 @@ export default function SigninPage() {
     try {
       await login(data.email, data.password, locale);
       setSuccess(true);
-
-      // Users who haven't submitted (or were rejected on) their identity
-      // documents must complete verification before using the platform
-      const session = await getSession();
-      const verificationStatus = session?.user?.verification_status;
-      if (verificationStatus === "unsubmitted" || verificationStatus === "rejected") {
-        router.push("/account-verification");
+      await goAfterLogin(router);
+    } catch (err: Error | unknown) {
+      // The account has two-factor on: the challenge is already held in a cookie.
+      if (err instanceof Error && err.message === "TwoFactorRequired") {
+        const callbackUrl = router.query.callbackUrl as string | undefined;
+        router.push({ pathname: "/auth/two-factor", query: callbackUrl ? { callbackUrl } : {} });
         return;
       }
-
-      // Redirect back to the originally requested page, otherwise the homepage.
-      // startsWith("/") alone let "/\t/evil.example" through: the URL parser strips
-      // the TAB, turning it into "//evil.example", and Next hard-navigates off-site.
-      // Resolving it and comparing origins catches every such form.
-      const callbackUrl = router.query.callbackUrl as string | undefined;
-      let target = "/";
-      if (callbackUrl && callbackUrl.startsWith("/")) {
-        try {
-          const resolved = new URL(callbackUrl, window.location.origin);
-          if (resolved.origin === window.location.origin) {
-            target = resolved.pathname + resolved.search + resolved.hash;
-          }
-        } catch {
-          // Unparseable: fall back to the homepage
-        }
-      }
-      router.push(target);
-    } catch (err: Error | unknown) {
       setError(getErrorMessage(err, locale === "ar" ? "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى." : "Login failed. Please try again."));
     }
   };

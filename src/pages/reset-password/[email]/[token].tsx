@@ -46,13 +46,20 @@ export default function ResetPasswordPage() {
         lang,
       };
 
+      let twoFactor = false;
       try {
-        await api.post(`/${lang}/reset-password`, payload);
+        const res = await api.post(`/${lang}/reset-password`, payload);
+        twoFactor = Boolean(res?.data?.two_factor_required);
       } catch {
-        await api.post(`/reset-password`, payload);
+        const res = await api.post(`/reset-password`, payload);
+        twoFactor = Boolean(res?.data?.two_factor_required);
       }
 
-      setSuccess(locale === 'ar' ? 'تمت إعادة تعيين كلمة المرور بنجاح.' : 'Your password has been reset successfully.');
+      setSuccess(
+        twoFactor
+          ? (locale === 'ar' ? 'تم تغيير كلمة المرور. سجّل الدخول وسيُطلب منك رمز تطبيق المصادقة.' : 'Password changed. Sign in; you will be asked for your authenticator code.')
+          : (locale === 'ar' ? 'تمت إعادة تعيين كلمة المرور بنجاح.' : 'Your password has been reset successfully.')
+      );
       // See email-verification: the manual locale prefix 404s under
       // defaultLocale "en". Next adds it where it is actually needed.
       router.push("/auth/signin");

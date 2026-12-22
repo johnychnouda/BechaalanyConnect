@@ -1,4 +1,5 @@
 import { isApiError } from './api';
+import { formatAmount } from '@/utils/money';
 
 type Locale = string | undefined;
 
@@ -87,6 +88,14 @@ const LOCALISED: Record<string, { en: string; ar: string }> = {
         en: 'A user ID is required for this product.',
         ar: 'معرّف المستخدم مطلوب لهذا المنتج.',
     },
+    recipient_field_required: {
+        en: 'A required detail is missing for this product.',
+        ar: 'هناك معلومة مطلوبة ناقصة لهذا المنتج.',
+    },
+    recipient_invalid: {
+        en: 'One of the details you entered is not valid.',
+        ar: 'إحدى المعلومات التي أدخلتها غير صالحة.',
+    },
     not_found: {
         en: 'We could not find what you were looking for.',
         ar: 'تعذر العثور على ما تبحث عنه.',
@@ -110,7 +119,7 @@ export function insufficientCreditsMessage(error: unknown, locale?: Locale): str
         return ar ? 'رصيدك غير كافٍ لإتمام هذا الطلب.' : 'You do not have enough credits for this order.';
     }
 
-    const amount = `$${missing.toFixed(3)}`;
+    const amount = `$${formatAmount(missing)}`;
 
     return ar
         ? `رصيدك غير كافٍ. تحتاج إلى ${amount} إضافية.`

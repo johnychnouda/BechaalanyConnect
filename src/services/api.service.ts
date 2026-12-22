@@ -62,9 +62,20 @@ export const fetchSubCategoriesData = async (locale: string, categorySlug: strin
     }
 };
 
-export const fetchProductsData = async (locale: string, categorySlug: string, subcategorySlug: string) => {
+export const searchProducts = async (locale: string, name: string) => {
+    const { data } = await api.get(`/${locale}/search`, { params: { name } });
+    return data;
+};
+
+/**
+ * `token` is for server-side rendering only: there the axios interceptor has no browser
+ * session to read, so the caller passes the customer's token to get their catalog.
+ */
+export const fetchProductsData = async (locale: string, categorySlug: string, subcategorySlug: string, token?: string) => {
     try {
-        const { data } = await api.get(`/${locale}/categories/${categorySlug}/${subcategorySlug}`);
+        const { data } = await api.get(`/${locale}/categories/${categorySlug}/${subcategorySlug}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
         return data;
     } catch (error) {
         // Rethrown: a failed fetch must not look like empty data.
@@ -124,6 +135,8 @@ export const saveOrder = async (locale: string, orderData: {
     quantity: number;
     recipient_phone_number?: string;
     recipient_user?: string;
+    // Extra inputs a supplier declares for the variation, keyed by the input's key.
+    recipient_fields?: Record<string, string>;
 }) => {
     try {
         const { data } = await api.post(`/${locale}/save-order`, orderData);
