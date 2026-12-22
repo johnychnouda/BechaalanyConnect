@@ -498,7 +498,7 @@ export default function AccountSettings() {
                 </div>
               </form>
             )}
-            {showSecurity && <TwoFactorCard />}
+            <TwoFactorCard />
           </div>
         </div>
       </div>
