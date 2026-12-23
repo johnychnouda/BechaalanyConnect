@@ -5,6 +5,7 @@ import {
   PRODUCT_TYPE_USER_ID,
 } from '@/constants/productTypes';
 import { parseLebanesePhone } from '@/utils/lebanese-phone';
+import { AmountRange, isValidAmount } from '@/utils/amount-input';
 
 /**
  * What checkout asks the customer for. Mirrors the backend's RecipientInputs: the inputs a
@@ -12,7 +13,7 @@ import { parseLebanesePhone } from '@/utils/lebanese-phone';
  * The server validates again and is the authority; this only decides which fields to show
  * and gives instant feedback.
  */
-export type InputKind = 'user_id' | 'phone' | 'whatsapp' | 'link' | 'text' | 'number' | 'select';
+export type InputKind = 'user_id' | 'phone' | 'whatsapp' | 'link' | 'text' | 'number' | 'select' | 'amount';
 
 export interface InputSpec {
   key: string; // 'recipient_user' | 'recipient_phone_number' | an extra key
@@ -20,6 +21,8 @@ export interface InputSpec {
   required: boolean;
   label?: { en?: string; ar?: string } | null;
   options?: { value: string; label: { en?: string; ar?: string } }[] | null;
+  /** `amount` only: a dollar amount in fixed steps. See utils/amount-input.ts. */
+  range?: AmountRange | null;
 }
 
 export const PRIMARY_USER = 'recipient_user';
@@ -78,6 +81,8 @@ export function validateInput(spec: InputSpec, rawValue: string): InputProblem {
       return /^[0-9]{1,32}$/.test(value) ? null : 'invalid';
     case 'select':
       return (spec.options ?? []).some((o) => o.value === value) ? null : 'invalid';
+    case 'amount':
+      return spec.range && isValidAmount(spec.range, value) ? null : 'invalid';
     default:
       return value.length <= 255 ? null : 'invalid';
   }
@@ -125,9 +130,10 @@ export function textFor(spec: InputSpec, locale: string, settings?: InputSetting
     text: { label: ar ? 'التفاصيل' : 'Details', name: ar ? 'التفاصيل' : 'the details' },
     number: { label: ar ? 'الرقم' : 'Number', name: ar ? 'رقم' : 'a number' },
     select: { label: ar ? 'الخيار' : 'Option', name: ar ? 'خيارًا' : 'an option' },
+    amount: { label: ar ? 'المبلغ' : 'Amount', name: ar ? 'المبلغ' : 'an amount' },
   };
 
-  const d = defaults[spec.kind];
+  const d = defaults[spec.kind] ?? defaults.text;
   const label = own ?? d.label;
 
   return {
@@ -139,6 +145,10 @@ export function textFor(spec: InputSpec, locale: string, settings?: InputSetting
         ? ar
           ? 'أدخل رقم هاتف لبناني محمول صالحًا، مثل 03 123 456 أو 71 123 456'
           : 'Enter a Lebanese mobile number, for example 03 123 456 or 71 123 456'
+        : spec.kind === 'amount' && spec.range
+          ? ar
+            ? `أدخل مبلغًا بين $${spec.range.min} و $${spec.range.max} بمضاعفات $${spec.range.step}`
+            : `Enter an amount from $${spec.range.min} to $${spec.range.max}, in steps of $${spec.range.step}`
         : ar
           ? `الرجاء إدخال ${own ?? d.name} صالح`
           : `Please enter a valid ${own ?? d.label}`,
