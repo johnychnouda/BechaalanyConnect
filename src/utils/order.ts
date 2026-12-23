@@ -51,7 +51,7 @@ export function recipientInfo(order: Order, locale: string = 'en'): string {
 
   if (order.recipient_inputs && order.recipient_inputs.length > 0) {
     return order.recipient_inputs
-      .map((row) => `${row.label?.[ar ? 'ar' : 'en'] ?? row.label?.en ?? ''}: ${row.kind === 'phone' ? formatLebanesePhone(row.value) : row.value}`)
+      .map((row) => `${row.label?.[ar ? 'ar' : 'en'] ?? row.label?.en ?? ''}: ${row.kind === 'phone' ? formatLebanesePhone(row.value) : row.kind === 'amount' ? `$${row.value}` : row.value}`)
       .join(' · ');
   }
   if (order.recipient_user) return `${ar ? 'معرف المستخدم' : 'User ID'}: ${order.recipient_user}`;

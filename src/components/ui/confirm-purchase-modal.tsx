@@ -22,6 +22,8 @@ interface ConfirmPurchaseModalProps {
    *  Quantity / Unit price rows, whose per-coin unit price would read $0.00. */
   coinLabel?: string;
   coinRate?: string;
+  /** A custom dollar amount is listed in recipientLines and has no quantity or unit price. */
+  hideQuantity?: boolean;
   total: number;
   currentBalance: number;
 }
@@ -46,6 +48,7 @@ export default function ConfirmPurchaseModal({
   unitPrice,
   coinLabel,
   coinRate,
+  hideQuantity,
   total,
   currentBalance,
 }: ConfirmPurchaseModalProps) {
@@ -66,7 +69,7 @@ export default function ConfirmPurchaseModal({
         {recipientLines.map((line) => (
           <Row key={line.label} label={line.label} value={line.value} emphasize ltr={line.ltr} />
         ))}
-        {coinLabel ? (
+        {hideQuantity ? null : coinLabel ? (
           <>
             <Row label={isArabic ? 'الكمية' : 'Amount'} value={coinLabel} emphasize />
             {coinRate && <Row label={isArabic ? 'السعر' : 'Rate'} value={coinRate} />}

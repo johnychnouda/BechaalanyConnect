@@ -23,7 +23,9 @@ import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
 import { Input } from "@/components/ui/primitives/Input";
 import { LebanesePhoneInput } from "@/components/ui/lebanese-phone-input";
+import { AmountStepper } from "@/components/ui/amount-stepper";
 import { parseLebanesePhone } from "@/utils/lebanese-phone";
+import { amountSpecOf, amountTotal } from "@/utils/amount-input";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
 import { formatAmount } from '@/utils/money';
@@ -60,6 +62,8 @@ interface ProductVariation {
   // What checkout asks for when the supplier declares it (Swift: a WhatsApp number).
   // null/absent = the product type decides. See utils/recipient-inputs.ts.
   input_fields?: InputSpec[] | null;
+  // Custom dollar amount only: this viewer's price of each single transfer ("2.5" -> 3.017).
+  amount_prices?: Record<string, number>;
   price_variations: PriceVariation[];
 }
 
@@ -260,6 +264,17 @@ const ProductPage: React.FC = () => {
     setCoinInput(String(start));
   }, [selectedId, selectedMaxQty, selectedMinQty]);
 
+  // Custom dollar amount (Alfa / touch credit): start at the smallest amount. Keyed on
+  // primitives, so a language switch keeps what the customer typed.
+  const amountSpec = amountSpecOf(productVariations.find((v) => v.id === selectedId)?.input_fields);
+  const amountKey = amountSpec?.key;
+  const amountStart = amountSpec?.range.min;
+  useEffect(() => {
+    if (amountKey === undefined || amountStart === undefined) return;
+    setRecipientFields((prev) => ({ ...prev, [amountKey]: String(amountStart) }));
+    setFieldErrors((prev) => ({ ...prev, [amountKey]: undefined }));
+  }, [selectedId, amountKey, amountStart]);
+
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
@@ -443,7 +458,14 @@ const ProductPage: React.FC = () => {
   // through the same per-unit formula with a quantity of 1.
   const showCounter = isSocial || (isCoin && selectedAmount.isCustomAmount);
   const qtyLocked = (!isProrated || !showCounter) && selectedAmount.maxQty === 1;
-  const total = isProrated
+  const selectedProductVariation = productVariations.find((variation) => variation.id === selectedAmount?.id);
+  // null = the typed amount cannot be bought; the reason is shown under the field.
+  const customTotal = amountSpec
+    ? amountTotal(amountSpec.range, selectedProductVariation?.amount_prices, recipientFields[amountSpec.key] ?? '')
+    : null;
+  const total = amountSpec
+    ? customTotal ?? 0
+    : isProrated
     ? Math.ceil(Number(((selectedAmount.price * quantity) / pricingUnit * 1000).toFixed(6))) / 1000
     // Rounded to the cent like the server's total: 0.07 * 3 is 0.21000000000000002, which
     // told a customer holding exactly $0.21 they could not afford it.
@@ -455,6 +477,7 @@ const ProductPage: React.FC = () => {
   // a fixed quota keeps its own name.
   // Several counters on one product keep their own names, so they stay tellable apart.
   const counterRows = amounts.filter((a) => a.isCustomAmount).length;
+  const customAmounts = amounts.filter((a) => amountSpecOf(productVariations.find((v) => v.id === a.id)?.input_fields));
   const amountLabel = (a: SelectedAmount) =>
     isCoin && a.isCustomAmount
       ? `${counterRows > 1 ? a.amount : locale === 'ar' ? 'مبلغ مخصص' : 'Custom amount'}${a.maxQty != null ? ` (${fmt(a.minQty)} - ${fmt(a.maxQty)} ${coinUnitLabel})` : ''}`
@@ -494,12 +517,19 @@ const ProductPage: React.FC = () => {
   const balanceCheckFailed = Boolean(user) && balanceStatus === 'error';
   const coinAmount = showCounter ? quantity : 0;
 
-  const selectedProductVariation = productVariations.find((variation) => variation.id === selectedAmount?.id);
-
   // Everything checkout asks for on this variation, and helpers to read/write each value.
   // Links render in their own block above the counter, so they are filtered out of the
   // generic list below.
   const inputSpecs = inputsFor(product?.product_type_id, selectedProductVariation?.input_fields);
+  // Live, like the coin counter: an amount that cannot be bought blocks Buy and says why.
+  const amountProblem = amountSpec ? validateInput(amountSpec, recipientFields[amountSpec.key] ?? '') : null;
+  const amountError = !amountSpec
+    ? undefined
+    : amountProblem
+      ? textFor(amountSpec, locale || 'en', generalData?.settings)[amountProblem]
+      : customTotal === null
+        ? (locale === 'ar' ? 'هذا المبلغ غير متوفر حاليًا، اختر مبلغًا آخر' : 'This amount is not available right now, choose another')
+        : undefined;
   const formInputs = inputSpecs.filter((spec) => spec.kind !== 'link');
   const valueOf = (key: string) =>
     key === PRIMARY_USER ? recipientUser : key === PRIMARY_PHONE ? recipientPhoneNumber : recipientFields[key] ?? '';
@@ -549,7 +579,7 @@ const ProductPage: React.FC = () => {
     // Validate required fields based on product type. Used to be a toast on
     // submit with no indication of which field was wrong until it fired;
     // these are now inline errors on the field itself.
-    if (coinError) return;
+    if (coinError || amountError) return;
 
     const errors: Record<string, string | undefined> = {};
     for (const spec of inputSpecs) {
@@ -582,7 +612,9 @@ const ProductPage: React.FC = () => {
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
       const productName = selectedProductVariation?.name || product?.name || 'Product';
-      const orderDetail = showCounter
+      const orderDetail = amountSpec
+        ? `$${recipientFields[amountSpec.key]}`
+        : showCounter
         ? `${coinAmount.toLocaleString(locale)} ${isCoin ? selectedAmount.unitLabel || '' : ''}`.trim()
         : `Qty: ${quantity}`;
       deductFromBalance(total, `Purchase of ${productName} (${orderDetail}) for $${formatAmount(total)}`);
@@ -662,7 +694,8 @@ const ProductPage: React.FC = () => {
               <div className="relative w-full mx-auto aspect-square max-h-[600px] max-w-[600px]">
                 <div className="block overflow-hidden rounded-[25px] shadow-sm border border-transparent relative h-full w-full">
                   <ImageWithFallback
-                    src={selectedAmount.image}
+                    // A supplier's custom amount row has no picture of its own.
+                    src={selectedAmount.image || (amountSpec ? product?.full_path?.image ?? null : null)}
                     alt={selectedAmount.amount}
                     className="object-cover"
                     fill
@@ -726,7 +759,7 @@ const ProductPage: React.FC = () => {
                       }
                     }}
                   >
-                    <span id="amount-value" className="text-black dark:text-white">{amountLabel(selectedAmount)}</span>
+                    <span id="amount-value" className="text-start text-black dark:text-white">{amountLabel(selectedAmount)}</span>
                     {/* The arrow: red on a tinted chip so it reads as "open me", a short
                         downward hint on first view (motion-safe only), and a rotation
                         when open. `!transition-transform` because the global theme
@@ -765,6 +798,22 @@ const ProductPage: React.FC = () => {
                     </div>
                   )}
                 </div>
+                {/* Counters are listed after every fixed amount, so offer them in plain sight. */}
+                {!amountSpec && customAmounts.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-gray-600 dark:text-gray-300">{locale === 'ar' ? 'تريد مبلغًا آخر؟' : 'Want another amount?'}</span>
+                    {customAmounts.map((amount) => (
+                      <button
+                        key={amount.id}
+                        type="button"
+                        onClick={() => setSelectedAmount(amount)}
+                        className="rounded-full border border-app-red px-3 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
+                      >
+                        {amount.amount}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               )}
 
@@ -949,7 +998,16 @@ const ProductPage: React.FC = () => {
                 const isPhoneLike = spec.kind === 'whatsapp';
 
                 return (
-                  <FormField key={spec.key} label={text.label} error={fieldErrors[spec.key]}>
+                  <FormField
+                    key={spec.key}
+                    label={text.label}
+                    error={spec.kind === 'amount' ? amountError : fieldErrors[spec.key]}
+                    hint={spec.kind === 'amount' && spec.range
+                      ? (locale === 'ar'
+                        ? `من $${spec.range.min} إلى $${spec.range.max} بمضاعفات $${spec.range.step}`
+                        : `$${spec.range.min} to $${spec.range.max}, in steps of $${spec.range.step}`)
+                      : undefined}
+                  >
                     {spec.kind === 'select' ? (
                       <select
                         id={spec.key}
@@ -965,6 +1023,14 @@ const ProductPage: React.FC = () => {
                           </option>
                         ))}
                       </select>
+                    ) : spec.kind === 'amount' && spec.range ? (
+                      <AmountStepper
+                        id={spec.key}
+                        value={valueOf(spec.key)}
+                        onChange={(value) => setValueOf(spec.key, value)}
+                        range={spec.range}
+                        locale={locale}
+                      />
                     ) : spec.kind === 'phone' ? (
                       <LebanesePhoneInput
                         id={spec.key}
@@ -1091,7 +1157,7 @@ const ProductPage: React.FC = () => {
                   and reflow the page on submit. */}
               <Button
                 type="submit"
-                disabled={(isApproved && cannotAfford) || Boolean(coinError)}
+                disabled={(isApproved && cannotAfford) || Boolean(coinError || amountError)}
                 loading={submitLoading}
                 size="lg"
                 fullWidth
@@ -1152,12 +1218,13 @@ const ProductPage: React.FC = () => {
           recipientLines={inputSpecs
             .map((spec) => ({
               label: textFor(spec, locale || 'en', generalData?.settings).label,
-              value: spec.kind === 'phone' ? (parseLebanesePhone(valueOf(spec.key))?.display ?? valueOf(spec.key).trim()) : valueOf(spec.key).trim(),
-              ltr: spec.kind === 'phone' || spec.kind === 'whatsapp',
+              value: spec.kind === 'phone' ? (parseLebanesePhone(valueOf(spec.key))?.display ?? valueOf(spec.key).trim()) : spec.kind === 'amount' ? `$${valueOf(spec.key).trim()}` : valueOf(spec.key).trim(),
+              ltr: spec.kind === 'amount' || spec.kind === 'phone' || spec.kind === 'whatsapp',
             }))
             .filter((line) => line.value !== '')}
           quantity={qtyLocked ? 1 : quantity}
           unitPrice={selectedAmount.price}
+          hideQuantity={Boolean(amountSpec)}
           coinLabel={showCounter ? withUnit(quantity) : undefined}
           coinRate={isSocial ? socialRate : showCounter ? `${fmt(pricingUnit)} ${coinUnitLabel} = $${formatAmount(selectedAmount.price)}` : undefined}
           total={total}
@@ -1180,7 +1247,7 @@ const ProductPage: React.FC = () => {
           <Button
             type="submit"
             form="purchase-form"
-            disabled={(isApproved && cannotAfford) || Boolean(coinError)}
+            disabled={(isApproved && cannotAfford) || Boolean(coinError || amountError)}
             loading={submitLoading}
           >
             {generalData?.settings.buy_now_button}
