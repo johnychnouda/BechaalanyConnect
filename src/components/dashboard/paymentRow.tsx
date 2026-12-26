@@ -52,7 +52,8 @@ function PaymentRow({ payment, expanded, onToggle, locale }: {
                             <span className="text-[16px] text-app-black dark:text-white font-normal">{locale === 'en' ? 'Date' : 'التاريخ'}</span>
                             <span className="text-[16px] text-neutral-400 font-normal">{formatDate(payment.date)}</span>
                         </div>
-                        {payment.rejected_reason && (
+                        {/* The record keeps the reason when staff approve a request they had rejected by mistake. */}
+                        {payment.status === 'rejected' && payment.rejected_reason && (
                             <div className="flex flex-row justify-between items-center">
                                 <span className="text-[16px] text-app-black dark:text-white font-normal">{locale === 'en' ? 'Rejection Reason' : 'سبب الرفض'}</span>
                                 <span className="text-[16px] text-neutral-400 font-normal">{payment.rejected_reason}</span>

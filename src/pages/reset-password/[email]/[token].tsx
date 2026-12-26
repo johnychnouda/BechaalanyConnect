@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
     try {
       const lang = locale || 'en';
       const payload = {
-        email: decodeURIComponent(email || ""),
+        email: email || "", // the router has already decoded it once
         token: token,
         password: data.password,
         password_confirmation: data.confirmPassword,
