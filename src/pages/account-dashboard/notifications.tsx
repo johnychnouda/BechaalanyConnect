@@ -188,6 +188,9 @@ const NotificationsPageContent: React.FC = () => {
   } = useQuery({
     queryKey: ['notifications', locale],
     enabled: Boolean(isAuthenticated && token),
+    // Never kept after leaving the page: deleting and marking as read change the store and
+    // the server, not this copy, so coming back would bring deleted notifications back.
+    gcTime: 0,
     networkMode: 'always',
     retry: false,
     queryFn: async () => {
@@ -405,9 +408,10 @@ const NotificationsPageContent: React.FC = () => {
                   <ActionBadge>{notifications.filter(n => n.readStatus === 'read').length}</ActionBadge>
                 </ActionContent>
               </ActionButton>
+              {/* Only empties the screen, by the owner's decision: the delete buttons delete. */}
               <ActionButton onClick={clearAll}>
                 <ActionContent>
-                  <ActionTitle>{isArabic ? 'حذف الكل' : 'Clear All'}</ActionTitle>
+                  <ActionTitle>{isArabic ? 'مسح الكل' : 'Clear All'}</ActionTitle>
                   <ActionBadge>{notifications.length}</ActionBadge>
                 </ActionContent>
               </ActionButton>
