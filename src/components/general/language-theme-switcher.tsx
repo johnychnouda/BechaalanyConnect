@@ -51,7 +51,7 @@ export default function LanguageThemeSwitcher({ isMobileMenu, setIsMobileMenuOpe
               : "text-app-black text-[14px]  md:text-sm"}`
           }
         >
-          {generalData?.locale.en.title}
+          {generalData?.locale?.en?.title || "English"}
         </ButtonLink>
         <div className={`${isMobileMenu ? "bg-app-red" : "bg-app-white"} h-[10px] sm:h-[12px] md:h-[14px] w-[1px]`} />
         <ButtonLink
@@ -64,7 +64,7 @@ export default function LanguageThemeSwitcher({ isMobileMenu, setIsMobileMenuOpe
               : "text-app-black text-[14px] md:text-sm"}`
           }
         >
-          {generalData?.locale.ar.title}
+          {generalData?.locale?.ar?.title || "العربية"}
         </ButtonLink>
       </div>
     </div>
