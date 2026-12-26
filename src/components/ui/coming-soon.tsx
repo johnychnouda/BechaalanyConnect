@@ -1,12 +1,14 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/hooks/use-language";
 
 type Props = {
   title?: string;
   className?: string;
 };
 
-export default function ComingSoon({ className }: Props) {
+export default function ComingSoon({ title, className = "" }: Props) {
+  const { isRTL } = useLanguage();
 
   return (
     <div className={`relative min-h-[35vh] flex items-center justify-center ${className}`}>
@@ -28,7 +30,7 @@ export default function ComingSoon({ className }: Props) {
               transition={{ delay: 0.2, duration: 0.5 }}
               className="text-3xl md:text-4xl font-bold text-app-black dark:text-app-white tracking-tight"
             >
-              Coming Soon
+              {isRTL ? 'قريباً' : 'Coming Soon'}
             </motion.h1>
             
             {/* Decorative Line */}
@@ -39,6 +41,10 @@ export default function ComingSoon({ className }: Props) {
               className="absolute -bottom-2 left-0 h-[3px] bg-gradient-to-r from-app-red via-app-red/80 to-transparent"
             />
           </div>
+
+          {title && (
+            <p className="mt-6 text-center text-lg text-gray-700 dark:text-gray-300"><bdi>{title}</bdi></p>
+          )}
 
           {/* Animated Dots */}
           <motion.div 

@@ -7,11 +7,11 @@ export default function PageLayout({
   ...props
 }: PropsWithChildren<HTMLAttributes<HTMLElement>>) {
   return (
-    <main
+    <div
       className={clsx("bg-background-light dark:bg-background-dark", className)}
       {...props}
     >
       {children}
-    </main>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useId, isValidElement, cloneElement } from "react";
+import React, { Children, useId, isValidElement, cloneElement } from "react";
 import clsx from "clsx";
 
 /**
@@ -10,16 +10,14 @@ import clsx from "clsx";
  * when it appears, matching the react-hook-form error already being tracked
  * per-field — this only adds the missing plumbing).
  *
- * `children` is expected to be a single form control (Input/Textarea/select);
- * it's cloned to inject `id` / `aria-invalid` / `aria-describedby` rather than
- * asking every call site to pass them manually — but only when that child is
- * actually one of those (a component, not a raw host element). A field with
- * an inline show/hide-password button wraps its Input in a plain `<div>`;
- * cloning onto THAT landed `invalid={false}` — a boolean — directly on a DOM
- * div as a non-standard attribute, which React both renders wrong and warns
- * about. In that shape the wrapper is rendered as-is and the caller wires
- * aria-invalid/aria-describedby on the real control itself instead.
+ * `children` is a single form control (Input/Textarea/select component), or a plain
+ * wrapper around one, as when an inline show/hide-password button sits beside the Input.
+ * The control is found and cloned to inject its id and error wiring, so call sites never
+ * pass them. A raw <input> gets `aria-invalid` instead of `invalid`, which is not an
+ * attribute of a DOM node.
  */
+
+type ControlProps = { id?: string; invalid?: boolean; "aria-describedby"?: string };
 
 interface FormFieldProps {
   label?: string;
@@ -34,23 +32,36 @@ export function FormField({ label, hint, error, required, className, children }:
   const generatedId = useId();
   const describedBy = error ? `${generatedId}-error` : hint ? `${generatedId}-hint` : undefined;
 
-  // Our own components (Input/Textarea) are forwardRef-wrapped, so `type` is
-  // an object; a raw JSX host tag like `<div>` has a string `type`.
-  const isCloneableControl = isValidElement(children) && typeof children.type !== "string";
-
-  const control = isCloneableControl
-    ? cloneElement(children as React.ReactElement<{ id?: string; invalid?: boolean; 'aria-describedby'?: string }>, {
-        id: (children as React.ReactElement<{ id?: string; invalid?: boolean; 'aria-describedby'?: string }>).props.id ?? generatedId,
-        invalid: Boolean(error),
+  let controlId = generatedId;
+  let wired = false;
+  const wire = (node: React.ReactNode): React.ReactNode => {
+    if (wired || !isValidElement(node)) return node;
+    // Our own components are forwardRef objects; a raw JSX host tag has a string `type`.
+    if (typeof node.type !== "string") {
+      wired = true;
+      const element = node as React.ReactElement<ControlProps>;
+      controlId = element.props.id ?? generatedId;
+      return cloneElement(element, { id: controlId, invalid: Boolean(error), "aria-describedby": describedBy });
+    }
+    if (node.type === "input") {
+      wired = true;
+      return cloneElement(node as React.ReactElement<React.InputHTMLAttributes<HTMLInputElement>>, {
+        id: controlId,
+        "aria-invalid": Boolean(error) || undefined,
         "aria-describedby": describedBy,
-      })
-    : children;
+      });
+    }
+    const wrapper = node as React.ReactElement<{ children?: React.ReactNode }>;
+    if (!wrapper.props.children) return node;
+    return cloneElement(wrapper, {}, ...(Children.toArray(wrapper.props.children).map(wire)));
+  };
+  const control = wire(children);
 
   return (
     <div className={clsx("flex flex-col gap-1.5", className)}>
       {label && (
         <label
-          htmlFor={isCloneableControl ? (children as React.ReactElement<{ id?: string; invalid?: boolean; 'aria-describedby'?: string }>).props.id ?? generatedId : generatedId}
+          htmlFor={controlId}
           className="text-sm font-semibold text-app-black dark:text-white text-start"
         >
           {label}
@@ -59,11 +70,11 @@ export function FormField({ label, hint, error, required, className, children }:
       )}
       {control}
       {error ? (
-        <p id={`${generatedId}-error`} role="alert" className="text-xs font-semibold text-red-600">
+        <p id={`${generatedId}-error`} role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${generatedId}-hint`} className="text-xs text-neutral-400">
+        <p id={`${generatedId}-hint`} className="text-xs text-gray-600 dark:text-gray-400">
           {hint}
         </p>
       ) : null}

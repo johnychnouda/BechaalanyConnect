@@ -1,5 +1,4 @@
-import React, { PropsWithChildren, useState } from "react";
-import PageLayout from "./page-layout";
+import React, { PropsWithChildren, useCallback, useState } from "react";
 import ButtonLink from "./button-link";
 import ProfileIcon from "@/assets/icons/profile.icon";
 import NavigationMenu from "./navigation-menu";
@@ -30,6 +29,9 @@ export default function Header({ children }: PropsWithChildren) {
   const isCreditsUpdating = useIsCreditsUpdating();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const closeSearch = useCallback(() => setIsSearchOpen(false), []);
+  const accountLabel = isRTL ? "حسابي" : "My account";
+  const signInLabel = generalData?.settings.login_button || (isRTL ? "تسجيل الدخول" : "Sign in");
 
   // Was `if (!isMounted) return null`, which blanked the ENTIRE header until
   // hydration on every page load. Only the light/dark logo swap needs
@@ -38,14 +40,16 @@ export default function Header({ children }: PropsWithChildren) {
   return (
     <>
       {/* Main Header */}
-      <PageLayout className="sticky top-0 py-1 px-2 sm:px-2 md:px-6 lg:px-8 z-40 sm:py-2  lg:py-3 flex items-center w-full shadow-[0px_4px_4px_0px_rgba(0,0,0,0.1)] bg-background-light dark:bg-background-dark">
+      <header className="sticky top-0 py-1 px-2 sm:px-2 md:px-6 lg:px-8 z-40 sm:py-2 lg:py-3 flex items-center w-full shadow-[0px_4px_4px_0px_rgba(0,0,0,0.1)] bg-background-light dark:bg-background-dark">
         {/* Left: Logo and Theme Switcher */}
-        <div className="flex items-center justify-between lg:justify-center w-full lg:w-auto">
+        <div className="flex items-center justify-between xl:justify-center w-full xl:w-auto">
           {/* Burger Icon for Mobile */}
           <button
-            className="lg:hidden p-1 rounded-full hover:bg-app-red/10"
+            className="xl:hidden p-1 rounded-full hover:bg-app-red/10"
             onClick={() => setIsMobileMenuOpen(true)}
-            aria-label="Open menu"
+            aria-label={isRTL ? "فتح القائمة" : "Open menu"}
+            aria-haspopup="dialog"
+            aria-expanded={isMobileMenuOpen}
             type="button"
           >
             <BurgerIcon className="text-app-red" />
@@ -55,17 +59,18 @@ export default function Header({ children }: PropsWithChildren) {
             <ThemeSwitcher />
 
             {/* Mobile-only quick actions: search, balance, profile/login.
-                Below `lg` these were previously reachable only by opening the
+                Below `xl` these were previously reachable only by opening the
                 burger drawer — this puts the highest-frequency ones (finding
                 a product, checking your balance, reaching your account)
                 directly on the bar. The full versions still render below,
-                `hidden lg:flex`, for desktop. */}
-            <div className="flex lg:hidden items-center gap-0.5">
+                `hidden xl:flex`, for desktop. The switch is at `xl`
+                because the signed-in bar does not fit below 1280 px. */}
+            <div className="flex xl:hidden items-center gap-0.5">
               <button
                 type="button"
                 className="flex items-center justify-center w-8 h-8 rounded-full text-app-red hover:bg-app-red/10 transition-colors"
-                onClick={() => setIsSearchOpen(!isSearchOpen)}
-                aria-label="Search"
+                onClick={() => setIsSearchOpen(true)}
+                aria-label={isRTL ? "بحث" : "Search"}
               >
                 <SearchIcon className="w-4 h-4 text-app-red" />
               </button>
@@ -79,6 +84,7 @@ export default function Header({ children }: PropsWithChildren) {
                   )}
                   <ButtonLink
                     href="/account-dashboard"
+                    aria-label={accountLabel}
                     className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-app-red group"
                   >
                     <ProfileIcon className="w-4 h-4 text-app-red group-hover:text-white" />
@@ -87,9 +93,10 @@ export default function Header({ children }: PropsWithChildren) {
               ) : (
                 <ButtonLink
                   href="/auth/signin"
+                  aria-label={signInLabel}
                   className="flex items-center justify-center w-8 h-8 rounded-full hover:bg-app-red/10"
                 >
-                  <LoginIcon width={16} height={16} className="object-contain" aria-label="Login" />
+                  <LoginIcon width={16} height={16} className="object-contain" aria-hidden="true" />
                 </ButtonLink>
               )}
             </div>
@@ -97,13 +104,13 @@ export default function Header({ children }: PropsWithChildren) {
         </div>
 
         {/* Center: Navigation Menu (desktop only) */}
-        <div className="hidden lg:flex flex-1 justify-center items-center gap-2 lg:gap-8 min-w-0">
+        <div className="hidden xl:flex flex-1 justify-center items-center gap-8 min-w-0">
           <NavigationMenu />
         </div>
 
 
         {/* Right: User Actions or Auth Buttons */}
-        <div className="hidden lg:flex items-center  gap-1 sm:gap-2 lg:gap-4 ms-auto flex-nowrap min-w-0 max-w-full overflow-x-auto whitespace-nowrap">
+        <div className="hidden xl:flex items-center gap-4 ms-auto flex-nowrap min-w-0 max-w-full overflow-x-auto whitespace-nowrap">
           {isAuthenticated ? (
             <>
               <Notification count={count} />
@@ -117,6 +124,7 @@ export default function Header({ children }: PropsWithChildren) {
               )}
               <ButtonLink
                 href="/account-dashboard"
+                aria-label={accountLabel}
                 className="transition-all duration-200 hover:bg-app-red p-1 sm:p-2 rounded-full group min-w-0"
               >
                 <ProfileIcon className="w-5 h-5 sm:w-5 sm:h-5 text-app-red group-hover:text-white" />
@@ -136,20 +144,21 @@ export default function Header({ children }: PropsWithChildren) {
             <>
               <ButtonLink
                 href="/auth/signup"
-                className="flex items-center justify-center w-[100px] sm:w-[120px] md:w-[140px] mx-auto text-white text-center bg-app-red py-0.5 sm:py-1 px-1 sm:px-2 rounded-full font-bold text-[9px] sm:text-[11px] md:text-xs border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
+                className="flex items-center justify-center w-[100px] sm:w-[120px] md:w-[140px] mx-auto text-white text-center bg-app-red py-0.5 sm:py-1 px-1 sm:px-2 rounded-full font-bold text-xs border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
                 style={{ minWidth: "100px" }}
               >
                 {generalData?.settings.create_account_button}
               </ButtonLink>
               <ButtonLink
                 href="/auth/signin"
+                aria-label={signInLabel}
                 className="flex items-center justify-center cursor-pointer"
               >
                 <LoginIcon
                   width={18}
                   height={18}
                   className="object-contain"
-                  aria-label="Login Button"
+                  aria-hidden="true"
                 />
               </ButtonLink>
 
@@ -158,13 +167,13 @@ export default function Header({ children }: PropsWithChildren) {
           <button
             type="button"
             className="flex items-center justify-center w-5 h-5 sm:w-5 sm:h-5 rounded-full hover:bg-app-red/10 transition-colors"
-            onClick={() => setIsSearchOpen(!isSearchOpen)}
-            aria-label="Search"
+            onClick={() => setIsSearchOpen(true)}
+            aria-label={isRTL ? "بحث" : "Search"}
           >
             <SearchIcon className=" text-app-red" />
           </button>
         </div>
-      </PageLayout>
+      </header>
 
       {/* Mobile Sliding Menu & Overlay */}
       <MobileMenu
@@ -177,7 +186,7 @@ export default function Header({ children }: PropsWithChildren) {
         count={count}
       />
 
-      {isSearchOpen && <SearchModal isOpen={isSearchOpen} setIsOpen={setIsSearchOpen} />}
+      {isSearchOpen && <SearchModal onClose={closeSearch} />}
 
       {children}
 

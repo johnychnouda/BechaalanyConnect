@@ -1,3 +1,4 @@
+import { isolate } from '@/utils/bidi';
 import { Order } from '@/context/AuthContext';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
 import { formatAmount } from '@/utils/money';
@@ -64,11 +65,11 @@ export function recipientInfo(order: Order, locale: string = 'en'): string {
 
   if (order.recipient_inputs && order.recipient_inputs.length > 0) {
     return order.recipient_inputs
-      .map((row) => `${row.label?.[ar ? 'ar' : 'en'] ?? row.label?.en ?? ''}: ${row.kind === 'phone' ? formatLebanesePhone(row.value) : row.kind === 'amount' ? `$${row.value}` : row.value}`)
+      .map((row) => `${row.label?.[ar ? 'ar' : 'en'] ?? row.label?.en ?? ''}: ${isolate(row.kind === 'phone' ? formatLebanesePhone(row.value) : row.kind === 'amount' ? `$${row.value}` : row.value)}`)
       .join(' · ');
   }
-  if (order.recipient_user) return `${ar ? 'معرف المستخدم' : 'User ID'}: ${order.recipient_user}`;
-  if (order.recipient_phone_number) return `${ar ? 'الهاتف' : 'Phone'}: ${formatLebanesePhone(order.recipient_phone_number)}`;
+  if (order.recipient_user) return `${ar ? 'معرف المستخدم' : 'User ID'}: ${isolate(order.recipient_user)}`;
+  if (order.recipient_phone_number) return `${ar ? 'الهاتف' : 'Phone'}: ${isolate(formatLebanesePhone(order.recipient_phone_number))}`;
 
   return '';
 }

@@ -21,9 +21,12 @@ const CustomDropdown: React.FC<{
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
-}> = ({ options, value, onChange, placeholder, className = "" }) => {
+  /** id of the visible label that names this control. */
+  labelId: string;
+}> = ({ options, value, onChange, placeholder, className = "", labelId }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const valueId = `${labelId}-value`;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -48,10 +51,11 @@ const CustomDropdown: React.FC<{
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-labelledby={`${labelId} ${valueId}`}
         className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-app-black dark:border-gray-600 rounded-[50.5px] cursor-pointer hover:border-app-red transition-colors duration-200 bg-white dark:bg-gray-800"
         onClick={() => setIsOpen(!isOpen)}
       >
-        <span className="flex-1 text-start font-normal text-[16px] text-app-black dark:text-white">
+        <span id={valueId} className="flex-1 text-start font-normal text-[16px] text-app-black dark:text-white">
           {selectedOption?.label || placeholder}
         </span>
         <span className="pointer-events-none text-app-red">
@@ -67,7 +71,7 @@ const CustomDropdown: React.FC<{
         </span>
       </button>
       {isOpen && (
-        <div role="listbox" className="absolute z-10 w-full mt-2 bg-white dark:bg-gray-800 border border-app-black dark:border-gray-600 rounded-[25px] shadow-sm max-h-60 overflow-auto">
+        <div role="listbox" aria-labelledby={labelId} className="absolute z-10 w-full mt-2 bg-white dark:bg-gray-800 border border-app-black dark:border-gray-600 rounded-[25px] shadow-sm max-h-60 overflow-auto">
           {options.map((option) => (
             <button
               key={option.value}
@@ -148,7 +152,8 @@ export default function AccountSettings() {
         // Update form state with fresh data
         const formData = {
           username: freshProfileData.user.username || "",
-          phone: freshProfileData.user.phone_number || "",
+          // The API sends the number as a JSON number.
+          phone: String(freshProfileData.user.phone_number ?? ""),
           country: freshProfileData.user.country || "",
           userType: freshProfileData.user.user_types?.id?.toString() || "",
           storeName: freshProfileData.user.business_name || "",
@@ -170,7 +175,15 @@ export default function AccountSettings() {
   }, [locale]); // Only depend on locale, fetch fresh data every time
 
   const country = accountInfo.country as keyof typeof countries;
-  const phonePrefix = countries.find(c => c.slug === country)?.code || "+";
+  // Older accounts store the number with its country code, newer ones without it. Showing
+  // the code in front of a number that already has one read "+961 9617…".
+  const dialCode = (countries.find(c => c.slug === country)?.code || "").replace(/\D/g, "");
+  const typedPhone = accountInfo.phone.trim();
+  const phonePrefix = !dialCode || typedPhone.startsWith("+")
+    ? ""
+    : typedPhone.replace(/\s/g, "").startsWith(dialCode)
+    ? "+"
+    : `+${dialCode}`;
 
 
   // Account Security state
@@ -296,9 +309,9 @@ export default function AccountSettings() {
         <div className="w-fit">
           <BackButton label={generalData?.settings?.back_button_label} href="/account-dashboard" />
         </div>
-        <div className="text-app-red font-semibold uppercase mb-8 mt-0 tracking-tight whitespace-nowrap text-[22px] xs:text-[26px] sm:text-[30px] md:text-[36px] lg:text-[40px] xl:text-[42px] leading-tight text-center sm:text-start">
+        <h1 className="text-app-red font-semibold uppercase mb-8 mt-0 tracking-tight whitespace-nowrap text-[22px] xs:text-[26px] sm:text-[30px] md:text-[36px] lg:text-[40px] xl:text-[42px] leading-tight text-center sm:text-start">
           {dashboardSettings?.dashboard_page_settings?.account_settings_page_title}
-        </div>
+        </h1>
         <div className="flex flex-col md:flex-row gap-12">
           {/* Sidebar (left) is handled by DashboardLayout */}
           <div className="flex-1 max-w-2xl">
@@ -308,7 +321,7 @@ export default function AccountSettings() {
                 <div className="absolute inset-0 bg-white/70 dark:bg-black/70 z-10 flex items-center justify-center rounded-lg">
                   <div className="flex items-center gap-3 bg-white dark:bg-[#232323] px-6 py-3 rounded-full shadow-lg border border-app-red/20">
                     <span className="text-app-red font-semibold">
-                      {isLoadingProfile ? 'Loading account data...' : 'Updating account data...'}
+                      {locale === 'ar' ? (isLoadingProfile ? 'جارٍ تحميل بيانات الحساب...' : 'جارٍ تحديث بيانات الحساب...') : isLoadingProfile ? 'Loading account data...' : 'Updating account data...'}
                     </span>
                   </div>
                 </div>
@@ -327,9 +340,9 @@ export default function AccountSettings() {
               <form onSubmit={handleInfoSubmit} className="mb-12">
                 <div className="text-[22px] font-semibold text-app-red mb-6">{dashboardSettings?.dashboard_page_settings?.account_info_label}</div>
                 <div className="mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.username_placeholder}</label>
+                  <label htmlFor="account-username" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.username_placeholder}</label>
                   <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input name="username" value={accountInfo.username} onChange={handleInfoChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" />
+                    <input id="account-username" name="username" value={accountInfo.username} onChange={handleInfoChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" />
                   </div>
                 </div>
                 {/* <div className="mb-4">
@@ -340,11 +353,13 @@ export default function AccountSettings() {
               </div> */}
                 {/* Phone Number */}
                 <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.phone_number_placeholder}</label>
+                  <label htmlFor="account-phone" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.phone_number_placeholder}</label>
                   <div className="flex flex-row rtl:flex-row-reverse rtl:justify-end items-center p-[12px_24px] mt-2 gap-2 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
                     <div className="font-normal text-[16px] text-[#070707] dark:text-white select-none text-start" dir="ltr">{phonePrefix}</div>
                     <div className="max-w-[calc(100%-70px)]">
                       <input
+                        id="account-phone"
+                        type="tel"
                         name="phone"
                         value={accountInfo.phone}
                         onChange={handleInfoChange}
@@ -357,7 +372,7 @@ export default function AccountSettings() {
                 </div>
                 {/* Country */}
                 <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.country_placeholder}</label>
+                  <span id="account-country" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.country_placeholder}</span>
                   <CustomDropdown
                     options={countries.map(country => ({
                       value: country.slug,
@@ -365,6 +380,7 @@ export default function AccountSettings() {
                     }))}
                     value={accountInfo.country}
                     onChange={(value) => handleDropdownChange('country', value)}
+                    labelId="account-country"
                     className="w-full mt-2"
                   />
                 </div>
@@ -383,7 +399,7 @@ export default function AccountSettings() {
                   be a privilege-escalation route.
                 */}
                 <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.user_type_placeholder}</label>
+                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.user_type_placeholder}</span>
                   <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
                     <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">
                       {userTypes.find((t) => t.id.toString() === accountInfo.userType.toString())?.title
@@ -392,13 +408,13 @@ export default function AccountSettings() {
                   </div>
                 </div>
                 <div className="mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_name_placeholder}</label>
+                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_name_placeholder}</span>
                   <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
                     <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">{accountInfo.storeName || '—'}</span>
                   </div>
                 </div>
                 <div className="mb-8">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_location_placeholder}</label>
+                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_location_placeholder}</span>
                   <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
                     <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">{accountInfo.storeLocation || '—'}</span>
                   </div>
@@ -411,7 +427,7 @@ export default function AccountSettings() {
                 </p>
 
                 {infoError && (
-                  <div className="text-red-500 text-sm mb-4" role="alert">
+                  <div className="text-red-600 dark:text-red-400 text-sm mb-4" role="alert">
                     {infoError}
                   </div>
                 )}
@@ -421,12 +437,12 @@ export default function AccountSettings() {
                     type="submit"
                     disabled={!hasFormChanges() || isRefreshing || isLoadingProfile}
                     className={`rounded-full py-3 font-bold text-lg transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap ${!hasFormChanges() || isRefreshing || isLoadingProfile
-                      ? 'bg-gray-400 text-gray-600 cursor-not-allowed'
+                      ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300 cursor-not-allowed'
                       : 'bg-app-red text-white hover:bg-white hover:text-app-red hover:border hover:border-app-red'
                       }`}
                     style={{ flexShrink: 1, maxWidth: '200px' }}
                     onClick={handleInfoSubmit}
-                    title={!hasFormChanges() ? 'No changes to save' : ''}
+                    title={hasFormChanges() ? '' : locale === 'ar' ? 'لا توجد تغييرات للحفظ' : 'No changes to save'}
                   >
                     {isRefreshing ? locale === 'en' ? 'SAVING...' : 'جاري التحديث...' : locale === 'en' ? 'SAVE CHANGES' : 'حفظ التغييرات'}
                   </button>
@@ -438,7 +454,7 @@ export default function AccountSettings() {
                       disabled={isRefreshing || isLoadingProfile}
                       className="border-2 border-app-red text-app-red rounded-full py-3 font-bold text-lg hover:bg-app-red hover:text-white transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ flexShrink: 1, maxWidth: '200px' }}
-                      title="Reset form to original values"
+                      title={locale === 'ar' ? 'إعادة القيم الأصلية' : 'Reset form to original values'}
                     >
                       {locale === 'en' ? 'RESET' : 'إعادة تعيين'}
                     </button>
@@ -474,26 +490,26 @@ export default function AccountSettings() {
               <form onSubmit={handleSecuritySubmit} id="security-section">
                 <div className="text-[22px] font-semibold text-app-red mb-6">{locale === 'en' ? 'Account Security' : 'أمان الحساب'}</div>
                 <div className="mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'}</label>
+                  <label htmlFor="old-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'}</label>
                   <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input name="oldPassword" value={security.oldPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'} />
+                    <input id="old-password" name="oldPassword" value={security.oldPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'} />
                   </div>
                 </div>
                 <div className="mb-4">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'}</label>
+                  <label htmlFor="new-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'}</label>
                   <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input name="newPassword" value={security.newPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'} />
+                    <input id="new-password" name="newPassword" value={security.newPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'} />
                   </div>
                 </div>
                 <div className="mb-8">
-                  <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'}</label>
+                  <label htmlFor="confirm-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'}</label>
                   <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input name="confirmPassword" value={security.confirmPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'} />
+                    <input id="confirm-password" name="confirmPassword" value={security.confirmPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'} />
                   </div>
                 </div>
                 {
                   changePasswordError && (
-                    <div className="text-red-500 text-sm mb-4" role="alert">
+                    <div className="text-red-600 dark:text-red-400 text-sm mb-4" role="alert">
                       {changePasswordError}
                     </div>
                   )

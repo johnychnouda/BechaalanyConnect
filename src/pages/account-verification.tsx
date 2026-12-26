@@ -275,7 +275,7 @@ export default function AccountVerificationPage() {
         )}
 
         {cameraError === key && (
-          <p className="text-xs text-red-600 mt-1" role="alert">
+          <p className="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">
             {t(
               "Camera unavailable or permission denied. You can upload a photo instead.",
               "الكاميرا غير متاحة أو تم رفض الإذن. يمكنك تحميل صورة بدلاً من ذلك."
@@ -305,7 +305,7 @@ export default function AccountVerificationPage() {
                 )}
               </p>
               {user.verification_status === "rejected" && (
-                <p className="mt-3 text-red-600 text-sm font-semibold">
+                <p className="mt-3 text-red-600 dark:text-red-400 text-sm font-semibold">
                   {t(
                     "Your previous documents were rejected. Please submit new, clear photos.",
                     "تم رفض مستنداتك السابقة. يرجى إرسال صور جديدة وواضحة."
@@ -316,7 +316,7 @@ export default function AccountVerificationPage() {
 
             <div className="bg-white rounded-2xl shadow-md p-5 sm:p-8">
               {error && (
-                <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold">
+                <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">
                   {error}
                 </div>
               )}

@@ -36,7 +36,7 @@ function PaymentRow({ payment, expanded, onToggle, locale }: {
             >
                 <span className="mr-4 rtl:ml-4 rtl:mr-0">{meta.icon}</span>
                 <span className="font-normal text-[16px] text-app-black dark:text-white">{payment.title}</span>
-                <span className="ml-auto rtl:ml-0 rtl:mr-auto text-xs text-neutral-400">{formatDate(payment.date)}</span>
+                <span className="ml-auto rtl:ml-0 rtl:mr-auto text-xs text-gray-600 dark:text-gray-400">{formatDate(payment.date)}</span>
                 <span className="ml-4 rtl:mr-4 rtl:ml-0 text-app-red">
                     <svg className={`transition-transform ${expanded ? 'rotate-180' : ''}`} width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </span>
@@ -46,17 +46,17 @@ function PaymentRow({ payment, expanded, onToggle, locale }: {
                     <div className="flex flex-col gap-2 mb-2 text-end">
                         <div className="flex flex-row justify-between items-center">
                             <span className="text-[16px] text-app-black dark:text-white font-normal">{locale === 'en' ? 'Total' : 'المبلغ'}</span>
-                            <span className="text-[16px] text-neutral-400 font-normal">{payment.value}</span>
+                            <span className="text-[16px] text-gray-600 dark:text-gray-400 font-normal">{payment.value}</span>
                         </div>
                         <div className="flex flex-row justify-between items-center">
                             <span className="text-[16px] text-app-black dark:text-white font-normal">{locale === 'en' ? 'Date' : 'التاريخ'}</span>
-                            <span className="text-[16px] text-neutral-400 font-normal">{formatDate(payment.date)}</span>
+                            <span className="text-[16px] text-gray-600 dark:text-gray-400 font-normal">{formatDate(payment.date)}</span>
                         </div>
                         {/* The record keeps the reason when staff approve a request they had rejected by mistake. */}
                         {payment.status === 'rejected' && payment.rejected_reason && (
                             <div className="flex flex-row justify-between items-center">
                                 <span className="text-[16px] text-app-black dark:text-white font-normal">{locale === 'en' ? 'Rejection Reason' : 'سبب الرفض'}</span>
-                                <span className="text-[16px] text-neutral-400 font-normal">{payment.rejected_reason}</span>
+                                <span className="text-[16px] text-gray-600 dark:text-gray-400 font-normal">{payment.rejected_reason}</span>
                             </div>
                         )}
                     </div>

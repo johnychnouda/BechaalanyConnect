@@ -1,72 +1,49 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useRouter } from "next/router";
-import { useIsMounted } from "@/hooks/use-is-mounted";
-import ButtonLink from "../ui/button-link";
+import clsx from "clsx";
 import { useGlobalContext } from "@/context/GlobalContext";
-import { Spinner } from "../ui/primitives/Spinner";
 
+const LANGUAGES = [
+  { code: "en", fallback: "English" },
+  { code: "ar", fallback: "العربية" },
+] as const;
+
+/** `isMobileMenu`: inside the drawer, on a plain background instead of the red bar. */
 export default function LanguageThemeSwitcher({ isMobileMenu, setIsMobileMenuOpen }: { isMobileMenu?: boolean, setIsMobileMenuOpen?: (isOpen: boolean) => void }) {
   const { generalData } = useGlobalContext();
   const router = useRouter();
-  const isMounted = useIsMounted();
-  const isEnActive = router.locale === "en";
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    const handleStart = () => setIsLoading(true);
-    const handleStop = () => setIsLoading(false);
-    router.events.on("routeChangeStart", handleStart);
-    router.events.on("routeChangeComplete", handleStop);
-    router.events.on("routeChangeError", handleStop);
-    return () => {
-      router.events.off("routeChangeStart", handleStart);
-      router.events.off("routeChangeComplete", handleStop);
-      router.events.off("routeChangeError", handleStop);
-    };
-  }, [router.events]);
 
   const changeLocale = (locale: string) => {
-    setIsLoading(true);
-    router.push(router.asPath, undefined, { locale });
     setIsMobileMenuOpen?.(false);
+    if (locale !== router.locale) router.push(router.asPath, undefined, { locale });
   };
 
-  if (!isMounted) return null;
-
   return (
-    <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 relative">
-      {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-background-dark/70 z-10">
-          <Spinner size="sm" />
-        </div>
-      )}
-      <div className="flex items-center gap-[3px] sm:gap-[5px] md:gap-[7px]">
-        <ButtonLink
-          onClick={() => changeLocale("en")}
-          className={
-            `${isEnActive
-              ? isMobileMenu
-                ? "text-app-red text-[14px]  md:text-sm"
-                : "text-app-white text-[12px]  md:text-sm"
-              : "text-app-black text-[14px]  md:text-sm"}`
-          }
-        >
-          {generalData?.locale?.en?.title || "English"}
-        </ButtonLink>
-        <div className={`${isMobileMenu ? "bg-app-red" : "bg-app-white"} h-[10px] sm:h-[12px] md:h-[14px] w-[1px]`} />
-        <ButtonLink
-          onClick={() => changeLocale("ar")}
-          className={
-            `${!isEnActive
-              ? isMobileMenu
-                ? "text-app-red text-[14px] md:text-sm"
-                : "text-app-white text-[12px] md:text-sm"
-              : "text-app-black text-[14px] md:text-sm"}`
-          }
-        >
-          {generalData?.locale?.ar?.title || "العربية"}
-        </ButtonLink>
-      </div>
+    <div className="flex items-center gap-[3px] sm:gap-[5px] md:gap-[7px]">
+      {LANGUAGES.map(({ code, fallback }, index) => {
+        const isActive = router.locale === code;
+        return (
+          <React.Fragment key={code}>
+            {index > 0 && (
+              <span aria-hidden="true" className={clsx("h-[14px] w-[1px]", isMobileMenu ? "bg-app-red" : "bg-app-white")} />
+            )}
+            <button
+              type="button"
+              lang={code}
+              aria-current={isActive ? "true" : undefined}
+              onClick={() => changeLocale(code)}
+              className={clsx(
+                "text-[14px] rounded-sm px-0.5 underline-offset-4",
+                isActive && "font-bold underline",
+                !isMobileMenu && "text-app-white focus-visible:outline-white",
+                isMobileMenu && (isActive ? "text-app-red" : "text-app-black dark:text-app-white")
+              )}
+            >
+              {generalData?.locale?.[code]?.title || fallback}
+            </button>
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 }

@@ -14,12 +14,14 @@ module.exports = {
           light: '#ffffff',
         },
         app: {
-          red: '#e73828',
-          'red-hover': '#d63224',
+          // Fills, borders and rings: white text on it reaches 4.5:1, which the logo's
+          // #e73828 does not (4.2:1). `text-app-red` is a separate value, below.
+          red: '#d63224',
+          'red-hover': '#b92a1d',
           black: '#070707',
           white: '#FFFFFF',
           'off-white': '#EDEDED',
-          'whatsapp-green': '#5FD568',
+          'whatsapp-green': '#15803d',
         },
         // Named versions of the neutral hexes already hardcoded across the app
         // (#F7F7F7 / #E0E0E0 / #8E8E8E), so new and migrated code shares one
@@ -29,6 +31,11 @@ module.exports = {
           200: '#E0E0E0',
           400: '#8E8E8E',
         },
+      },
+      // Red text needs a darker red on white and a lighter one on dark backgrounds, so
+      // `text-app-red` follows a variable set in globals.css.
+      textColor: {
+        app: { red: 'rgb(var(--app-red-text) / <alpha-value>)' },
       },
       fontFamily: {
         // Populated by next/font in _app.tsx via CSS variables — see src/lib/fonts.ts.

@@ -60,7 +60,7 @@ export default function HomePageHeader({ bannerSwiper, homepageSettings }:
               <div className="absolute end-0 top-0 bottom-0 w-full h-full">
                 <Image
                   src={banner.full_path.image}
-                  alt={banner.title}
+                  alt=""
                   fill
                   className="object-cover object-center"
                   // Only the first slide is above the fold. priority on every slide

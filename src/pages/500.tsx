@@ -1,6 +1,7 @@
 import PageLayout from "@/components/ui/page-layout";
 import { useRouter } from "next/router";
 import React from "react";
+import SeoHead from "@/components/ui/SeoHead";
 import { Button } from "@/components/ui/primitives/Button";
 
 /**
@@ -14,6 +15,7 @@ export default function ServerError() {
 
   return (
     <PageLayout className="flex flex-col min-h-screen items-center justify-center gap-6 px-12 py-6">
+      <SeoHead notFound />
       <div className="text-center">
         <h1 className="text-6xl font-bold text-gray-900 dark:text-white mb-4">500</h1>
         <h2 className="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-4">

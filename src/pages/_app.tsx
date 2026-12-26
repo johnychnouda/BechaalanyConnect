@@ -23,6 +23,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import { clearSessionTokens, hasMultipleSessionTokens, logSessionTokens } from '@/utils/clear-session-tokens';
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { inter, notoSansArabic } from "@/lib/fonts";
+import SeoHead from "@/components/ui/SeoHead";
 import ErrorBoundary from "@/components/ui/error-boundary";
 
 
@@ -126,7 +127,7 @@ export default function App({
               <GlobalState.Provider value={globalStateValue}>
                                 {/*
                                   * next/font hands back CSS variables, and they were
-                                  * declared ONLY on the <main> className below. But
+                                  * declared ONLY on the wrapper className below. But
                                   * globals.css consumes them on `body`
                                   * (`body { @apply font-sans }` → font-family:
                                   * var(--font-inter), …), and custom properties inherit
@@ -138,7 +139,7 @@ export default function App({
                                   *
                                   * Declaring them at :root fixes it for `body`, for the
                                   * `html[dir='rtl'] body` Arabic swap, and for the toast
-                                  * container, which renders outside <main>. Server-rendered,
+                                  * container, which renders outside it. Server-rendered,
                                   * so there is no flash of the fallback font.
                                   *
                                   * (next/font cannot be imported in _document.tsx — Next
@@ -151,6 +152,9 @@ export default function App({
                                     --font-arabic: ${notoSansArabic.style.fontFamily};
                                   }
                                 `}</style>
+                                {/* Title, canonical and hreflang for every page. A page that
+                                    renders its own <SeoHead> replaces these, tag by tag. */}
+                                <SeoHead />
                                 <FallbackTheme />
                                 {loading && <PageLoader />}
                                 {/* Nothing in the app let a keyboard user jump past the
@@ -175,18 +179,18 @@ export default function App({
                                     tailwind.config.js reference them, and globals.css
                                     switches which one `body` uses based on the `dir`
                                     attribute already set on <html>. */}
-                                <main className={clsx("min-h-screen flex flex-col", inter.variable, notoSansArabic.variable)}>
+                                <div className={clsx("min-h-screen flex flex-col", inter.variable, notoSansArabic.variable)}>
                                   <VerificationPendingBanner />
                                   <TopBanner>
                                     <Header>
-                                      <div id="main-content" className="flex-grow">
+                                      <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
                                         {/* Keyed by path so a route change remounts the boundary —
                                             otherwise, once tripped on one page, it would keep
                                             showing the fallback after navigating to a working one. */}
                                         <ErrorBoundary key={router.asPath} locale={router.locale}>
                                           <Component {...pageProps} />
                                         </ErrorBoundary>
-                                      </div>
+                                      </main>
                                     </Header>
                                   </TopBanner>
                                   {/* WhatsApp Floating Button */}
@@ -194,7 +198,7 @@ export default function App({
                                   <WhatsAppButton className="fixed bottom-20 right-6 left-auto rtl:left-6 rtl:right-auto md:right-12 md:left-auto rtl:md:left-12 rtl:md:right-auto lg:bottom-3" />
                                   {/* Footer */}
                                   <Footer />
-                                </main>
+                                </div>
                                 {/* Global Toast Container.
                                     `rtl` was hardcoded to false, so Arabic toasts
                                     were laid out left-to-right even though they were

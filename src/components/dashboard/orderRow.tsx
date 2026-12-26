@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { formatDate } from "@/utils/date";
 import { generateOrderReceiptFromProcessedOrder } from "@/utils/pdf-generator";
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import ReceiptPreviewModal from '@/components/ui/receipt-preview-modal';
 import OrderCodes from '@/components/ui/order-codes';
@@ -80,15 +81,9 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
     <>
       <div
         className="flex flex-row flex-wrap justify-between items-center p-[12px_16px] gap-[10px] w-full bg-[rgba(7,7,7,0.05)] rounded-[20px] mb-2 cursor-pointer hover:bg-[rgba(7,7,7,0.08)] dark:hover:bg-white/5 transition-colors"
+        // The whole row opens the order for a mouse; the title is the link for the keyboard
+        // and screen readers, so the row holds no button inside a button.
         onClick={goToDetail}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            goToDetail();
-          }
-        }}
       >
         {/* Left Section - Icon, Title, Date */}
         <div className="flex flex-row items-start md:items-center p-0 gap-4 ">
@@ -101,14 +96,18 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
 
           <div className="flex flex-col justify-center items-start p-0 gap-1">
             <div className="flex flex-col md:flex-row flex-wrap items-start md:items-center p-0 gap-1 text-wrap">
-              <span className=" font-normal text-base leading-[19px] text-[#070707] dark:text-white">
-                {order.title.split(' | ')[0]}
-              </span>
+              <Link
+                href={`/account-dashboard/my-orders/${order.id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="font-normal text-base leading-[19px] text-[#070707] dark:text-white"
+              >
+                <bdi>{order.title.split(' | ')[0]}</bdi>
+              </Link>
               {order.title.includes(' | ') && (
                 <>
                   <span className="hidden md:block w-[1px] h-3 bg-app-red"></span>
                   <span className="font-normal text-base leading-[19px] text-[#070707] dark:text-white">
-                    {order.title.split(' | ')[1]}
+                    <bdi>{order.title.split(' | ')[1]}</bdi>
                   </span>
                 </>
               )}
@@ -125,8 +124,8 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
               )
             }
             <div>
-              <span className="h-[14px] font-normal text-xs leading-[14px] text-[#8E8E8E]">
-                {formatDate(order.date)}
+              <span className="h-[14px] font-normal text-xs leading-[14px] text-gray-600 dark:text-gray-400">
+                <bdi>{formatDate(order.date)}</bdi>
               </span>
             </div>
 
@@ -140,8 +139,10 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                 {/* Export PDF Button */}
                 <button
                   onClick={handlePreview}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-[#d32f2f] text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
-                  title="Click to preview receipt before downloading PDF"
+                  className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+                  type="button"
+                  aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
+                  title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -167,8 +168,10 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
           {/* Export PDF Button */}
           <button
             onClick={handlePreview}
-            className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-[#d32f2f] text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
-            title="Click to preview receipt before downloading PDF"
+            className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+            type="button"
+            aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
+            title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

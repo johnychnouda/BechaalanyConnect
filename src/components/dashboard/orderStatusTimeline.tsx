@@ -70,13 +70,13 @@ export default function OrderStatusTimeline({ status, processing = false, placed
             </div>
             <span
               className={`text-xs font-medium text-center leading-tight ${
-                step.state === 'upcoming' ? 'text-[#8E8E8E]' : 'text-[#070707] dark:text-white'
+                step.state === 'upcoming' ? 'text-gray-600 dark:text-[#a0a0a0]' : 'text-[#070707] dark:text-white'
               }`}
             >
               {step.label}
             </span>
             {i === 0 && (
-              <span className="text-[10px] text-[#8E8E8E] dark:text-[#a0a0a0] text-center">{placedAt}</span>
+              <span className="text-[10px] text-gray-600 dark:text-[#a0a0a0] text-center">{placedAt}</span>
             )}
           </div>
           {i < steps.length - 1 && (

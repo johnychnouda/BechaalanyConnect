@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { type GetServerSideProps } from 'next';
-import { getToken } from 'next-auth/jwt';
 import BackButton from '@/components/ui/back-button';
 import ComingSoon from '@/components/ui/coming-soon';
 import Breadcrumb from '@/components/ui/breadcrumb';
@@ -11,7 +10,11 @@ import { useGlobalContext } from '@/context/GlobalContext';
 import CardSkeleton from '@/components/ui/card-skeleton';
 import SeoHead from '@/components/ui/SeoHead';
 import { useLanguage } from '@/hooks/use-language';
-import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
+import { catalogKey, useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
+import { loadCatalog } from '@/lib/server-catalog';
+import NotFound from '@/pages/404';
+import { withSiteName } from '@/constants/page-seo';
+import { isolate } from '@/utils/bidi';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -30,71 +33,38 @@ interface Product {
   description: string;
 }
 
-const SubCategoryPage: React.FC = () => {
+interface SubcategoryData {
+  products: Product[];
+  category: string;
+  subcategory: string;
+  show_products_in_category?: boolean;
+}
+
+// A constant, so an empty list is the same list on every render.
+const NO_PRODUCTS: Product[] = [];
+
+const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
   const router = useRouter();
-  const { category: categorySlug, subcategory: subcategorySlug } = router.query;
-  const [products, setProducts] = useState<Product[]>([]);
-  const [currentCategory, setCurrentCategory] = useState<string>('');
-  const [currentSubcategory, setCurrentSubcategory] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const categorySlug = String(router.query.category ?? '');
+  const subcategorySlug = String(router.query.subcategory ?? '');
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
-  const audienceKey = useCatalogAudienceKey();
 
+  const { data, error, notFound, isLoading, reload } = useCatalogData<SubcategoryData>(
+    ssr,
+    categorySlug && subcategorySlug ? `/${locale}${catalogKey(categorySlug, subcategorySlug)}` : '',
+    () => fetchProductsData(locale, categorySlug, subcategorySlug)
+  );
+  const products = data?.products ?? NO_PRODUCTS;
+  const currentCategory = data?.category ?? '';
+  const currentSubcategory = data?.subcategory ?? '';
+
+  // The same redirects as getServerSideProps below, for data that was loaded here instead.
+  const redirectTo = data ? redirectFor(data, categorySlug, subcategorySlug) : null;
   useEffect(() => {
-    if (!router.locale || !categorySlug || audienceKey === 'loading') return;
-    setIsLoading(true);
-    setError(null);
-
-    fetchProductsData(router.locale, categorySlug as string, subcategorySlug as string)
-      .then(data => {
-        if (data && typeof data === 'object') {
-          // Hidden level (see getServerSideProps): mirror its redirect for a
-          // client-side navigation that skipped it.
-          if (data.show_products_in_category) {
-            router.replace(`/categories/${categorySlug}`);
-            return;
-          }
-          setProducts(data.products || []);
-          setCurrentCategory(data.category || '');
-          setCurrentSubcategory(data.subcategory || '');
-        } else {
-          console.error('Products data is invalid:', data);
-          setProducts([]);
-          setCurrentCategory('');
-          setCurrentSubcategory('');
-          setError(
-            locale === 'ar' ? 'تم استلام بيانات بتنسيق غير صالح' : 'Invalid data format received'
-          );
-        }
-      })
-      .catch(error => {
-        console.error('Error fetching Products:', error);
-        setProducts([]);
-        setCurrentCategory('');
-        setCurrentSubcategory('');
-        setError(locale === 'ar' ? 'تعذر تحميل المنتجات' : 'Failed to load Products');
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [router.locale, categorySlug, subcategorySlug, locale, audienceKey]);
-
-  const shouldRedirectToSingleProduct = useMemo(() => {
-    return !isLoading && products && products.length === 1;
-  }, [isLoading, products]);
-
-  useEffect(() => {
-    if (shouldRedirectToSingleProduct) {
-      const onlyProduct = products[0];
-      // `?single=1` mirrors getServerSideProps' redirect below — omitting it
-      // here (as this used to) meant a client-side navigation into a
-      // single-product subcategory landed on the product page with a
-      // different breadcrumb than the same page reached via a fresh SSR load.
-      router.replace(`/categories/${categorySlug}/${subcategorySlug}/${onlyProduct.slug}?single=1`);
-    }
-  }, [shouldRedirectToSingleProduct, products, router, categorySlug, subcategorySlug]);
+    if (redirectTo) router.replace(redirectTo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redirectTo]);
 
   // Same search + ?page= pagination as the category page.
   const {
@@ -110,10 +80,8 @@ const SubCategoryPage: React.FC = () => {
     resetKey: subcategorySlug,
   });
 
-  // Early return check AFTER all hooks
-  if (!categorySlug || !subcategorySlug) {
-    return null;
-  }
+  // After all hooks.
+  if (notFound) return <NotFound />;
 
   const breadcrumbItems = [
     { label: generalData?.settings?.homepage_label || '', href: '/' },
@@ -124,22 +92,18 @@ const SubCategoryPage: React.FC = () => {
 
   return (
     <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
-      <SeoHead
-        seo={{
-          title: `${currentSubcategory || subcategorySlug} - Bechaalany Connect`,
-          description: `Browse subcategory ${currentSubcategory || subcategorySlug}`,
-          og: {
-            title: `${currentSubcategory || subcategorySlug} - Bechaalany Connect`,
-            description: `Browse subcategory ${currentSubcategory || subcategorySlug}`,
-            image: generalData?.settings?.full_path?.logo || undefined,
-            url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${categorySlug}/${subcategorySlug}`,
-            type: 'website',
-          },
-          canonical_url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${categorySlug}/${subcategorySlug}`,
-          meta_robots: 'index, follow',
-          keywords: `${currentSubcategory || subcategorySlug} - ${currentCategory || categorySlug} - Bechaalany Connect`,
-        }}
-      />
+      {data && (
+        <SeoHead
+          seo={{
+            title: withSiteName(currentSubcategory, locale),
+            description:
+              locale === 'ar'
+                ? `تصفّح ${isolate(currentSubcategory)} ضمن ${isolate(currentCategory)} على بشعلاني كونكت`
+                : `Browse ${currentSubcategory} in ${currentCategory} on Bechaalany Connect`,
+            og: { image: generalData?.settings?.full_path?.logo },
+          }}
+        />
+      )}
       <div className="px-2 sm:px-0">
         <Breadcrumb items={breadcrumbItems} />
         <BackButton
@@ -165,11 +129,11 @@ const SubCategoryPage: React.FC = () => {
            `products.length > 0` check below and rendered <ComingSoon>,
            exactly like the parent category page's same bug. */
         <ErrorState
-          message={error}
-          onRetry={() => router.reload()}
+          message={locale === 'ar' ? 'تعذر تحميل المنتجات' : 'Failed to load these products'}
+          onRetry={reload}
           retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
         />
-      ) : shouldRedirectToSingleProduct ? null : products.length > 0 ? (
+      ) : redirectTo ? null : products.length > 0 ? (
         <div className="mt-4 sm:mt-8 px-2 sm:px-0">
           <div className="relative mb-6 max-w-md">
             <MagnifyingGlassIcon
@@ -235,46 +199,30 @@ const SubCategoryPage: React.FC = () => {
 
 export default SubCategoryPage;
 
+/**
+ * Where a subcategory page sends the visitor instead of showing itself, or null.
+ *
+ * A subcategory flagged `show_products_in_category` is not a storefront level: its products
+ * are listed on the category page. One with a single product goes straight to it; `?single=1`
+ * tells the product page to leave this level out of its breadcrumb.
+ */
+function redirectFor(data: SubcategoryData, category: string, subcategory: string): string | null {
+  if (data.show_products_in_category) return catalogKey(category);
+  const products = data.products ?? [];
+  return products.length === 1 ? `${catalogKey(category, subcategory, products[0].slug)}?single=1` : null;
+}
+
 export const getServerSideProps: GetServerSideProps = async context => {
-  try {
-    const locale = context.locale || 'en';
-    const { category, subcategory } = context.params as { category: string; subcategory: string };
+  const category = String(context.params?.category ?? '');
+  const subcategory = String(context.params?.subcategory ?? '');
+  const result = await loadCatalog<SubcategoryData>(context, catalogKey(category, subcategory));
+  if (result.status === 'not-found') return { notFound: true };
 
-    // The catalog depends on who is signed in (user-type visibility), so the redirect
-    // decisions below are made for this customer, and never cached for another.
-    context.res.setHeader('Cache-Control', 'private, no-store');
-    const jwt = await getToken({ req: context.req });
-    const data = await fetchProductsData(locale, category, subcategory, (jwt as { laravelToken?: string } | null)?.laravelToken);
+  const target = result.props.ssr ? redirectFor(result.props.ssr.data, category, subcategory) : null;
+  if (target) {
     // A getServerSideProps redirect is NOT locale-prefixed by Next.js.
-    const prefix = locale === (context.defaultLocale || 'en') ? '' : `/${locale}`;
-
-    // A subcategory flagged `show_products_in_category` is not a storefront
-    // level — its products are listed on the category page itself.
-    if (data?.show_products_in_category) {
-      return {
-        redirect: {
-          destination: `${prefix}/categories/${category}`,
-          permanent: false,
-        },
-      };
-    }
-
-    const products = data?.products || [];
-
-    if (Array.isArray(products) && products.length === 1) {
-      const productSlug = products[0]?.slug;
-      if (productSlug) {
-        return {
-          redirect: {
-            destination: `${prefix}/categories/${category}/${subcategory}/${productSlug}?single=1`,
-            permanent: false,
-          },
-        };
-      }
-    }
-
-    return { props: {} };
-  } catch {
-    return { props: {} };
+    const prefix = context.locale && context.locale !== context.defaultLocale ? `/${context.locale}` : '';
+    return { redirect: { destination: prefix + target, permanent: false } };
   }
+  return { props: result.props };
 };

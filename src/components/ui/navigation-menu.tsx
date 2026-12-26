@@ -41,7 +41,7 @@ export default function NavigationMenu({ className, isMobile, setIsMobileMenuOpe
           )}>
             <Image
               src={item.full_path.icon}
-              alt={item.title}
+              alt=""
               width={20}
               height={20}
               style={{ width: "100%", height: "auto" }} // or height: "100%", width: "auto"
@@ -50,7 +50,7 @@ export default function NavigationMenu({ className, isMobile, setIsMobileMenuOpe
           </div>
           <p className={clsx(
             "font-semibold",
-            isMobile ? "text-[14px] sm:text-base" : "text-[14px] sm:text-[16px] lg:text-[18px]"
+            isMobile ? "text-[14px] sm:text-base" : "text-[14px] sm:text-[16px] 2xl:text-[18px]"
           )}>{item.title}</p>
         </Link>
       ))}

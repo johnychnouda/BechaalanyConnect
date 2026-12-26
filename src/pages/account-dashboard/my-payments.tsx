@@ -103,8 +103,8 @@ export default function MyPayments() {
       key: "accepted",
       label: dashboardSettings?.dashboard_page_settings?.accepted_label,
       className: activeFilter === "accepted"
-        ? "bg-[#5FD568] border border-[#5FD568] text-white"
-        : "bg-white border border-[#5FD568] text-[#5FD568]",
+        ? "bg-green-700 border border-green-700 text-white"
+        : "bg-white border border-green-700 text-green-700",
       icon: (
         <span className="absolute start-[12px] flex items-center justify-center" style={{ width: '19px', height: '19px', top: '50%', transform: 'translateY(-50%)' }}>
           <span style={{ background: '#5FD568', borderRadius: '50%', width: '19px', height: '19px', display: 'block', position: 'absolute', left: 0, top: 0 }}></span>
@@ -134,8 +134,8 @@ export default function MyPayments() {
       key: "pending",
       label: dashboardSettings?.dashboard_page_settings?.pending_label,
       className: activeFilter === "pending"
-        ? "bg-[#FB923C] border border-[#FB923C] text-white"
-        : "bg-white border border-[#FB923C] text-[#FB923C]",
+        ? "bg-orange-700 border border-orange-700 text-white"
+        : "bg-white border border-orange-700 text-orange-700",
       icon: (
         <span className="absolute start-[12px] flex items-center justify-center" style={{ width: '19px', height: '19px', top: '50%', transform: 'translateY(-50%)' }}>
           <span style={{ background: '#FF9D00', borderRadius: '50%', width: '19px', height: '19px', display: 'block', position: 'absolute', left: 0, top: 0 }}></span>
@@ -257,7 +257,7 @@ export default function MyPayments() {
             {/* Only when there genuinely is more than one page. */}
             {!hasMoreItems && lastPage > 1 && (
               <div className="w-full flex justify-center items-center py-4">
-                <span className="font-normal text-sm text-[#8E8E8E] dark:text-[#a0a0a0]">
+                <span className="font-normal text-sm text-gray-600 dark:text-[#a0a0a0]">
                   {locale === 'en' ? 'No more payments to load' : 'لا يوجد دفعات مضافة أخرى'}
                 </span>
               </div>

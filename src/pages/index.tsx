@@ -7,18 +7,24 @@ import { HomepageProvider, useHomepageContext } from "@/context/HomepageContext"
 import PageLoader from "@/components/ui/PageLoader";
 import SeoHead from "@/components/ui/SeoHead";
 import { useRouter } from "next/router";
+import type { GetServerSideProps } from "next";
+import { ErrorState } from "@/components/ui/primitives/ErrorState";
+import { loadCatalog } from "@/lib/server-catalog";
+import type { CatalogProps } from "@/hooks/use-catalog-data";
+import type { HomepageDataType } from "@/types/HomeData.type";
+import { SITE_NAME } from "@/constants/page-seo";
 
-export default function Home() {
+export default function Home({ ssr }: CatalogProps<HomepageDataType>) {
 
   return (
-    <HomepageProvider>
+    <HomepageProvider ssr={ssr}>
       <HomeContent />
     </HomepageProvider>
   );
 }
 
 function HomeContent() {
-  const { homepageData, homepageError } = useHomepageContext();
+  const { homepageData, homepageError, reload } = useHomepageContext();
   const { locale } = useRouter();
   const bannerSwiper = homepageData?.bannerSwiper || [];
   const homepageSettings = homepageData?.homepageSettings;
@@ -30,15 +36,11 @@ function HomeContent() {
   if (homepageError) {
     return (
       <PageLayout className="flex flex-col min-h-screen items-center justify-center gap-4 px-4 text-center">
-        <p className="text-app-red font-medium">
-          {locale === 'ar' ? 'تعذر تحميل الصفحة الرئيسية.' : 'We could not load the homepage.'}
-        </p>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-6 py-3 rounded-lg bg-app-red text-white font-medium hover:opacity-90 transition-opacity"
-        >
-          {locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
-        </button>
+        <ErrorState
+          message={locale === 'ar' ? 'تعذر تحميل الصفحة الرئيسية.' : 'We could not load the homepage.'}
+          onRetry={reload}
+          retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+        />
       </PageLayout>
     );
   }
@@ -57,7 +59,7 @@ function HomeContent() {
           screen-reader-only one, stable regardless of which slide is
           showing, is the safer fix — no visual change. */}
       <h1 className="sr-only">
-        {locale === 'ar' ? 'بيشعلاني كونكت' : 'Bechaalany Connect'}
+        {SITE_NAME[locale === 'ar' ? 'ar' : 'en']}
       </h1>
       <HomePageHeader bannerSwiper={bannerSwiper} homepageSettings={homepageSettings} />
       <section className="flex flex-col gap-20 px-6 md:px-12">
@@ -90,3 +92,7 @@ function HomeContent() {
     </PageLayout>
   );
 }
+
+export const getServerSideProps: GetServerSideProps = async (context) => ({
+  props: (await loadCatalog<HomepageDataType>(context, '/home')).props,
+});

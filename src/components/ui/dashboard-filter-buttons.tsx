@@ -30,8 +30,8 @@ export default function DashboardFilterButton({
       case 'received':
       case 'refund':
         return {
-          active: 'bg-[#5FD568] text-white border-[#5FD568]',
-          hover: 'hover:bg-[#5FD568] hover:text-white hover:border-[#5FD568]',
+          active: 'bg-green-700 text-white border-green-700',
+          hover: 'hover:bg-green-700 hover:text-white hover:border-green-700',
           default: 'border border-[#070707]'
         };
       case 'all':

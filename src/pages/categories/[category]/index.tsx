@@ -1,16 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
+import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import BackButton from '@/components/ui/back-button';
 import ComingSoon from '@/components/ui/coming-soon';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import Card from '@/components/ui/card';
-import Error from 'next/error';
+import NotFound from '@/pages/404';
 import { useGlobalContext } from '@/context/GlobalContext';
 import { fetchSubCategoriesData } from '@/services/api.service';
 import CardSkeleton from '@/components/ui/card-skeleton';
 import SeoHead from '@/components/ui/SeoHead';
 import { useLanguage } from '@/hooks/use-language';
-import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
+import { catalogKey, useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
+import { loadCatalog } from '@/lib/server-catalog';
+import { withSiteName } from '@/constants/page-seo';
+import { isolate } from '@/utils/bidi';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -64,50 +68,29 @@ const SubCategoryCard = ({
   );
 };
 
-export default function CategoryPage() {
+interface CategoryData {
+  subcategories: SubCategory[];
+  products: CategoryProduct[];
+  category: string;
+}
+
+// Constants, so an empty list is the same list on every render.
+const NO_SUBCATEGORIES: SubCategory[] = [];
+const NO_PRODUCTS: CategoryProduct[] = [];
+
+export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
   const router = useRouter();
-  const { category } = router.query;
+  const category = String(router.query.category ?? '');
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
-  const audienceKey = useCatalogAudienceKey();
-  const [subCategories, setSubCategories] = useState<SubCategory[]>([]);
-  const [products, setProducts] = useState<CategoryProduct[]>([]);
-  const [currentCategory, setCurrentCategory] = useState<string | ''>('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!router.locale || !category || audienceKey === 'loading') return;
-    setIsLoading(true);
-    setError(null);
-
-    fetchSubCategoriesData(router.locale, category as string)
-      .then(data => {
-        if (data && typeof data === 'object') {
-          setSubCategories(data.subcategories || []);
-          setProducts(data.products || []);
-          setCurrentCategory(data.category || '');
-        } else {
-          console.error('SubCategories data is invalid:', data);
-          setSubCategories([]);
-          setProducts([]);
-          setCurrentCategory('');
-          setError(
-            locale === 'ar' ? 'تم استلام بيانات بتنسيق غير صالح' : 'Invalid data format received'
-          );
-        }
-      })
-      .catch(error => {
-        console.error('Error fetching category:', error);
-        setSubCategories([]);
-        setProducts([]);
-        setCurrentCategory('');
-        setError(locale === 'ar' ? 'تعذر تحميل الفئة' : 'Failed to load this category');
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [router.locale, category, locale, audienceKey]);
+  const { data, error, notFound, isLoading, reload } = useCatalogData<CategoryData>(
+    ssr,
+    category ? `/${locale}${catalogKey(category)}` : '',
+    () => fetchSubCategoriesData(locale, category)
+  );
+  const subCategories = data?.subcategories ?? NO_SUBCATEGORIES;
+  const products = data?.products ?? NO_PRODUCTS;
+  const currentCategory = data?.category ?? '';
 
   // Subcategories first, then the products listed directly on this category.
   const items = useMemo<CategoryItem[]>(
@@ -126,37 +109,29 @@ export default function CategoryPage() {
       { isLoading, resetKey: category }
     );
 
-  // If no category or categories, show 404 - MUST BE AFTER ALL HOOKS
-  if (!category || !category.length) {
-    return <Error statusCode={404} />;
-  }
+  // After all hooks.
+  if (notFound) return <NotFound />;
 
   const hasContent = items.length > 0;
 
   const breadcrumbItems = [
     { label: generalData?.settings?.homepage_label || '', href: '/' },
     { label: generalData?.settings?.categories_label || '', href: '/categories' },
-    { label: currentCategory || (category as string) || '' },
+    { label: currentCategory },
   ];
 
   return (
     <div className="container mx-auto px-4 py-6">
-      <SeoHead
-        seo={{
-          title: `${currentCategory || (category as string)} - Bechaalany Connect`,
-          description: `Browse category ${currentCategory || category}`,
-          og: {
-            title: `${currentCategory || (category as string)} - Bechaalany Connect`,
-            description: `Browse category ${currentCategory || category}`,
-            image: generalData?.settings?.full_path?.logo || undefined,
-            url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${category}`,
-            type: 'website',
-          },
-          canonical_url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${category}`,
-          meta_robots: 'index, follow',
-          keywords: `${currentCategory || (category as string)} - Bechaalany Connect`,
-        }}
-      />
+      {data && (
+        <SeoHead
+          seo={{
+            title: withSiteName(currentCategory, locale),
+            description:
+              locale === 'ar' ? `تصفّح ${isolate(currentCategory)} على بشعلاني كونكت` : `Browse ${currentCategory} on Bechaalany Connect`,
+            og: { image: generalData?.settings?.full_path?.logo },
+          }}
+        />
+      )}
       <Breadcrumb items={breadcrumbItems} />
       <BackButton
         href="/categories"
@@ -176,8 +151,8 @@ export default function CategoryPage() {
            `hasContent` check below and rendered <ComingSoon>, telling the
            customer the category was an upcoming release instead of down. */
         <ErrorState
-          message={error}
-          onRetry={() => router.reload()}
+          message={locale === 'ar' ? 'تعذر تحميل الفئة' : 'Failed to load this category'}
+          onRetry={reload}
           retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
         />
       ) : hasContent ? (
@@ -225,7 +200,7 @@ export default function CategoryPage() {
                     <SubCategoryCard
                       key={`subcategory-${entry.item.id}`}
                       category={entry.item}
-                      parentSlug={category as string}
+                      parentSlug={category}
                     />
                   ) : (
                     <Card
@@ -249,8 +224,13 @@ export default function CategoryPage() {
           )}
         </div>
       ) : (
-        <ComingSoon title={currentCategory || (category as string)} />
+        <ComingSoon title={currentCategory} />
       )}
     </div>
   );
 }
+
+export const getServerSideProps: GetServerSideProps = async context => {
+  const result = await loadCatalog<CategoryData>(context, catalogKey(context.params?.category));
+  return result.status === 'not-found' ? { notFound: true } : { props: result.props };
+};

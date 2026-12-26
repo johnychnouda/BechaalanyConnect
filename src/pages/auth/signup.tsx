@@ -3,6 +3,7 @@ import CustomDropdown from "@/components/ui/custom-dropdown";
 import GoogleButton from "@/components/ui/google-button";
 import VerifyEmailModal from "@/components/ui/verify-email-modal";
 import { useRouter } from "next/router";
+import { useLanguage } from "@/hooks/use-language";
 import { useAuth } from "@/context/AuthContext";
 import { useForm, FieldValues } from "react-hook-form";
 import { authService } from "@/services/auth.service";
@@ -52,14 +53,13 @@ function EyeIcon({ open }: { open: boolean }) {
  *  page (signin.tsx's equivalent did it correctly as a <button>, so this
  *  brings the two in line). */
 function PasswordToggle({ shown, onClick }: { shown: boolean; onClick: () => void }) {
+  const { isRTL } = useLanguage();
   return (
     <button
       type="button"
-      tabIndex={-1}
       className="absolute right-4 rtl:left-4 rtl:right-auto top-1/2 -translate-y-1/2 p-1 rounded-full text-app-red hover:bg-app-red/10 transition-colors duration-200"
       onClick={onClick}
-      aria-label={shown ? "Hide password" : "Show password"}
-      aria-pressed={shown}
+      aria-label={isRTL ? (shown ? "إخفاء كلمة المرور" : "إظهار كلمة المرور") : shown ? "Hide password" : "Show password"}
     >
       <EyeIcon open={shown} />
     </button>
@@ -68,6 +68,7 @@ function PasswordToggle({ shown, onClick }: { shown: boolean; onClick: () => voi
 
 export default function SignupPage() {
   const router = useRouter();
+  const isArabic = router.locale === "ar";
   const { login, loginWithGoogle } = useAuth();
   const [error, setError] = useState("");
   const [showVerify, setShowVerify] = useState(false);
@@ -193,9 +194,9 @@ export default function SignupPage() {
         <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
           <div className="max-w-md w-full space-y-8">
             <div className="text-center">
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
                 {generalData?.logging_page_settings.sign_up_title}
-              </h2>
+              </h1>
               <p className="text-app-black dark:text-white text-sm sm:text-base mb-4 sm:mb-6">
                 {generalData?.logging_page_settings.sign_up_subtitle}
               </p>
@@ -203,12 +204,12 @@ export default function SignupPage() {
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
               {error && (
-                <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold" role="alert">
+                <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold" role="alert">
                   {error}
                 </div>
               )}
               {success && (
-                <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold" role="status">
+                <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold" role="status">
                   {success}
                 </div>
               )}
@@ -218,10 +219,12 @@ export default function SignupPage() {
                 onSubmit={handleSubmit(onSubmit)}
                 autoComplete="off"
               >
-                <FormField error={errors.username?.message as string}>
+                <FormField
+                  label={generalData?.logging_page_settings.username_placeholder || (isArabic ? "اسم المستخدم" : "Username")}
+                  error={errors.username?.message as string}
+                >
                   <Input
                     type="text"
-                    placeholder={generalData?.logging_page_settings.username_placeholder}
                     {...register("username", { required: locale === "ar" ? "يجب أن يكون لديك اسم مستخدم" : "Username is required" })}
                     className="text-start"
                   />
@@ -234,7 +237,7 @@ export default function SignupPage() {
                     const selected = countries.find(c => c.title === val);
                     setValue("country", selected?.slug || "", { shouldValidate: true });
                   }}
-                  placeholder={generalData?.logging_page_settings.country_placeholder || "Country"}
+                  placeholder={generalData?.logging_page_settings.country_placeholder || (isArabic ? "البلد" : "Country")}
                 />
                 <input
                   type="hidden"
@@ -242,10 +245,13 @@ export default function SignupPage() {
                   name="country"
                 />
                 {errors.country && (
-                  <span className="text-xs text-red-600" role="alert">{errors.country.message as string}</span>
+                  <span className="text-xs text-red-600 dark:text-red-400" role="alert">{errors.country.message as string}</span>
                 )}
 
-                <FormField error={errors.phone?.message as string}>
+                <FormField
+                  label={generalData?.logging_page_settings.phone_number_placeholder || (isArabic ? "رقم الهاتف" : "Phone Number")}
+                  error={errors.phone?.message as string}
+                >
                   <div className="flex rtl:flex-row-reverse items-center border border-app-red rounded-full px-4 py-2 bg-transparent focus-within:ring-2 focus-within:ring-app-red">
                     <div className="flex rtl:flex-row-reverse items-center mr-2 rtl:ml-2 rtl:mr-0">
                       <span className="text-app-red text-base rtl:text-left" dir="ltr">
@@ -254,7 +260,6 @@ export default function SignupPage() {
                     </div>
                     <input
                       type="tel"
-                      placeholder={generalData?.logging_page_settings.phone_number_placeholder || "Phone Number"}
                       {...register("phone", {
                         required: locale === "ar" ? "يجب أن يكون لديك رقم هاتف" : "Phone number is required",
                         validate: (val: string) => validatePhone(val) || `${locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number"} ${country ? `for ${countries.find(c => c.slug === country)?.title}` : ''}`,
@@ -264,10 +269,12 @@ export default function SignupPage() {
                   </div>
                 </FormField>
 
-                <FormField error={errors.email?.message as string}>
+                <FormField
+                  label={generalData?.logging_page_settings.email_placeholder || (isArabic ? "البريد الإلكتروني" : "Email")}
+                  error={errors.email?.message as string}
+                >
                   <Input
                     type="email"
-                    placeholder={generalData?.logging_page_settings.email_placeholder || "Email"}
                     {...register("email", {
                       required: locale === "ar" ? "يجب أن يكون لديك بريد إلكتروني" : "Email is required",
                       pattern: {
@@ -279,32 +286,34 @@ export default function SignupPage() {
                   />
                 </FormField>
 
-                <FormField error={errors.password?.message as string}>
+                <FormField
+                  label={generalData?.logging_page_settings.password_placeholder || (isArabic ? "كلمة المرور" : "Password")}
+                  error={errors.password?.message as string}
+                >
                   <div className="relative">
                     <Input
                       type={showPassword ? "text" : "password"}
-                      placeholder={generalData?.logging_page_settings.password_placeholder || "Password"}
                       {...register("password", {
                         required: locale === "ar" ? "يجب أن يكون لديك كلمة مرور" : "Password is required",
                         validate: (val: string) => validatePassword(val) || (locale === "ar" ? "يجب أن تكون كلمة المرور على الأقل 8 أحرف, تحتوي على 1 حرف كبير, 1 رقم, و 1 حرف خاص." : "Password must be at least 8 characters, include 1 uppercase letter, 1 number, and 1 special character."),
                       })}
-                      invalid={Boolean(errors.password)}
                       className="pr-12 rtl:pl-12 rtl:pr-4"
                     />
                     <PasswordToggle shown={showPassword} onClick={() => setShowPassword(!showPassword)} />
                   </div>
                 </FormField>
 
-                <FormField error={errors.confirmPassword?.message as string}>
+                <FormField
+                  label={generalData?.logging_page_settings.confirm_password_placeholder || (isArabic ? "تأكيد كلمة المرور" : "Confirm Password")}
+                  error={errors.confirmPassword?.message as string}
+                >
                   <div className="relative">
                     <Input
                       type={showConfirmPassword ? "text" : "password"}
-                      placeholder={generalData?.logging_page_settings.confirm_password_placeholder || "Confirm Password"}
                       {...register("confirmPassword", {
                         required: locale === "ar" ? "يرجى التأكد من كلمة المرور" : "Please confirm your password",
                         validate: (val: string) => val === watch("password") || (locale === "ar" ? "كلمات المرور غير متطابقة." : "Passwords do not match."),
                       })}
-                      invalid={Boolean(errors.confirmPassword)}
                       className="pr-12 rtl:pl-12 rtl:pr-4"
                     />
                     <PasswordToggle shown={showConfirmPassword} onClick={() => setShowConfirmPassword(!showConfirmPassword)} />

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import type { GetServerSideProps } from 'next';
 import BackButton from '@/components/ui/back-button';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import Card from '@/components/ui/card';
@@ -7,7 +8,9 @@ import { useRouter } from 'next/router';
 import { fetchCategoriesData } from '@/services/api.service';
 import { Category } from '@/types/category.type';
 import CardSkeleton from '@/components/ui/card-skeleton';
-import SeoHead from '@/components/ui/SeoHead';
+import { useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
+import { loadCatalog } from '@/lib/server-catalog';
+import { toMessage } from '@/utils/error-message';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 
@@ -22,60 +25,31 @@ const CategoryCard: React.FC<{ category: Category }> = ({ category }) => {
   );
 };
 
-const CategoriesPage = () => {
+const CategoriesPage = ({ ssr }: CatalogProps<Category[]>) => {
   const { generalData } = useGlobalContext();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-
+  const { locale = 'en' } = useRouter();
+  const isArabic = locale === 'ar';
+  const { data, error, isLoading, reload } = useCatalogData<Category[]>(
+    ssr,
+    `/${locale}/categories`,
+    () => fetchCategoriesData(locale)
+  );
+  const categories = data ?? [];
+  const label = generalData?.settings.categories_label || (isArabic ? 'الفئات' : 'Categories');
 
   const breadcrumbItems = [
-    { label: generalData?.settings.homepage_label || '', href: '/' },
-    { label: generalData?.settings.categories_label || '' }
+    { label: generalData?.settings.homepage_label || (isArabic ? 'الرئيسية' : 'Home'), href: '/' },
+    { label }
   ];
-
-  useEffect(() => {
-    if (!router.locale) return;
-    setIsLoading(true);
-    setError(null);
-
-    fetchCategoriesData(router.locale)
-      .then((data) => {
-        // Ensure we always set an array
-        if (Array.isArray(data)) {
-          setCategories(data);
-        } else if (data && Array.isArray(data.data)) {
-          setCategories(data.data);
-        } else {
-          console.error('Categories data is not an array:', data);
-          setCategories([]);
-          setError(router.locale === 'ar' ? 'تم استلام بيانات بتنسيق غير صالح' : 'Invalid data format received');
-        }
-      })
-      .catch((error) => {
-        console.error('Error fetching categories:', error);
-        setCategories([]);
-        setError(router.locale === 'ar' ? 'تعذر تحميل الفئات' : 'Failed to load categories');
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [router.locale]);
-
 
   return (
     <div className="container mx-auto px-4 py-6">
-      <SeoHead seo={{
-        title: `${generalData?.settings.categories_label || 'Categories'} - Bechaalany Connect`,
-        description: generalData?.settings.categories_label || 'Browse categories',
-      }} />
       <Breadcrumb items={breadcrumbItems} />
-      <BackButton href="/" className="mb-4" label={generalData?.settings.back_button_label || ''} />
+      <BackButton href="/" className="mb-4" label={generalData?.settings.back_button_label} />
 
 
       {/* Page Title */}
-      <h1 className="text-2xl font-bold mb-6 dark:text-app-red">{generalData?.settings.categories_label || ''}</h1>
+      <h1 className="text-2xl font-bold mb-6 dark:text-app-red">{label}</h1>
 
       {/* Categories Grid */}
       {isLoading ? (
@@ -86,15 +60,14 @@ const CategoriesPage = () => {
         </div>
       ) : error ? (
         <ErrorState
-          message={error}
-          onRetry={() => router.reload()}
-          retryLabel={router.locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+          message={toMessage(error, locale)}
+          onRetry={reload}
         />
       ) : categories.length === 0 ? (
         <EmptyState
-          title={router.locale === 'ar' ? 'لم يتم العثور على أي فئات' : 'No categories found'}
+          title={isArabic ? 'لم يتم العثور على أي فئات' : 'No categories found'}
           action={{
-            label: router.locale === 'ar' ? 'العودة للرئيسية' : 'Back to home',
+            label: isArabic ? 'العودة للرئيسية' : 'Back to home',
             href: '/',
           }}
         />
@@ -109,4 +82,10 @@ const CategoriesPage = () => {
   );
 };
 
-export default CategoriesPage; 
+export default CategoriesPage;
+
+export const getServerSideProps: GetServerSideProps = async (context) => {
+  const result = await loadCatalog<{ categories: Category[] }>(context, '/categories');
+  const ssr = result.props.ssr;
+  return { props: { ssr: ssr && { ...ssr, data: ssr.data.categories } } };
+};

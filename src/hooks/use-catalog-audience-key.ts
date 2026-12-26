@@ -1,4 +1,5 @@
 import { useSession } from 'next-auth/react';
+import { audienceKeyFor } from '@/utils/catalog-audience';
 
 /**
  * Who the storefront catalog is being shown to: 'loading' until the session is known,
@@ -15,6 +16,5 @@ export const useCatalogAudienceKey = (): string => {
     if (status === 'loading') return 'loading';
     if (status !== 'authenticated') return 'guest';
 
-    const typeId = (session?.user as { user_types_id?: number | null } | undefined)?.user_types_id;
-    return typeId ? `t:${typeId}` : 'guest';
+    return audienceKeyFor((session?.user as { user_types_id?: number | null } | undefined)?.user_types_id);
 };

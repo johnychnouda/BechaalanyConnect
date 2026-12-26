@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
-import { useRouter } from 'next/router';
+import Link from 'next/link';
+import { useLanguage } from '@/hooks/use-language';
 
 interface NotificationProps {
   count?: number;
@@ -8,19 +9,21 @@ interface NotificationProps {
 }
 
 const Notification: React.FC<NotificationProps> = ({ count = 0, onClick }) => {
-  const router = useRouter();
-  const handleClick = () => {
-    if (onClick) onClick();
-    router.push('/account-dashboard/notifications');
-  };
+  const { isRTL } = useLanguage();
+  const label = isRTL ? 'الإشعارات' : 'Notifications';
   return (
     <StyledWrapper>
-      <div className="notification" onClick={handleClick} tabIndex={0} role="button" aria-label="Notifications">
+      <Link
+        href="/account-dashboard/notifications"
+        className="notification"
+        onClick={onClick}
+        aria-label={count > 0 ? `${label} (${count})` : label}
+      >
         <div className={`bell-container${count > 0 ? ' shake-infinite' : ''}`}>
           <div className="bell" />
         </div>
         {count > 0 && <span className="notification-badge">{count > 99 ? '99+' : count}</span>}
-      </div>
+      </Link>
     </StyledWrapper>
   );
 };
@@ -74,7 +77,7 @@ const StyledWrapper = styled.div`
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background-color: red;
+    background-color: #d63224;
     position: absolute;
     /* Logical, not "right": this is styled-components so the rtl: Tailwind
        variant cannot reach it, and the badge stayed on the visual right of the
@@ -88,7 +91,7 @@ const StyledWrapper = styled.div`
     font-weight: bold;
   }
   .notification:hover {
-    background: #e73828;
+    background: #d63224;
   }
   .notification:hover .bell {
     border-color: #fff;

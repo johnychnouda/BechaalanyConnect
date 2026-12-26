@@ -1,41 +1,29 @@
-import { useCatalogAudienceKey } from "@/hooks/use-catalog-audience-key";
-import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import React, { createContext, useContext, ReactNode } from "react";
 import { useRouter } from "next/router";
 import { fetchHomePageData } from "@/services/api.service";
 import { HomepageDataType } from "@/types/HomeData.type";
-
-// Types for /home API response
-
+import { useCatalogData, type CatalogProps } from "@/hooks/use-catalog-data";
 
 export type HomepageContextType = {
     homepageData: HomepageDataType | null;
-    setHomepageData: React.Dispatch<React.SetStateAction<HomepageDataType | null>>;
     /** Non-null when the /home fetch failed. index.tsx renders an error state
      *  instead of spinning on <PageLoader /> forever. */
-    homepageError: string | null;
+    homepageError: unknown;
+    reload: () => void;
 };
 
 const HomepageContext = createContext<HomepageContextType | undefined>(undefined);
 
-export const HomepageProvider = ({ children }: { children: ReactNode }) => {
-    const [homepageData, setHomepageData] = useState<HomepageDataType | null>(null);
-    const [homepageError, setHomepageError] = useState<string | null>(null);
-    const router = useRouter();
-    const audienceKey = useCatalogAudienceKey();
-
-    useEffect(() => {
-        if (!router.locale || audienceKey === 'loading') return;
-        setHomepageError(null);
-        fetchHomePageData(router.locale)
-            .then(setHomepageData)
-            .catch((err) => {
-                console.error('Error fetching homepage data:', err);
-                setHomepageError('homepage_load_failed');
-            });
-    }, [router.locale, audienceKey]);
+export const HomepageProvider = ({ children, ssr }: { children: ReactNode } & CatalogProps<HomepageDataType>) => {
+    const { locale } = useRouter();
+    const { data, error, reload } = useCatalogData(
+        ssr,
+        locale ? `/${locale}/home` : '',
+        () => fetchHomePageData(locale || 'en')
+    );
 
     return (
-        <HomepageContext.Provider value={{ homepageData, setHomepageData, homepageError }}>
+        <HomepageContext.Provider value={{ homepageData: data, homepageError: error, reload }}>
             {children}
         </HomepageContext.Provider>
     );

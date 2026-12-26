@@ -21,11 +21,15 @@ const adminPaths = [
 ];
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, locale, defaultLocale } = req.nextUrl;
+  // `pathname` comes without the language, so every address built here has to put it back
+  // or an Arabic visitor lands on the English page.
+  const inLocale = (path: string) =>
+    locale && locale !== defaultLocale ? `/${locale}${path === '/' ? '' : path}` : path;
 
   // Redirect /about to /about-us if needed
   if (pathname === '/about') {
-    return NextResponse.redirect(new URL('/about-us', req.url));
+    return NextResponse.redirect(new URL(inLocale('/about-us'), req.url));
   }
 
   // Check authentication for protected routes
@@ -41,8 +45,8 @@ export async function middleware(req: NextRequest) {
       
       // If not authenticated, redirect to login
       if (!token) {
-        const url = new URL('/auth/signin', req.url);
-        url.searchParams.set('callbackUrl', pathname);
+        const url = new URL(inLocale('/auth/signin'), req.url);
+        url.searchParams.set('callbackUrl', inLocale(pathname));
         return NextResponse.redirect(url);
       }
       
@@ -53,21 +57,21 @@ export async function middleware(req: NextRequest) {
         pathname.startsWith('/account-dashboard') &&
         (verificationStatus === 'unsubmitted' || verificationStatus === 'rejected')
       ) {
-        return NextResponse.redirect(new URL('/account-verification', req.url));
+        return NextResponse.redirect(new URL(inLocale('/account-verification'), req.url));
       }
 
       // Check admin routes - ensure token has role property
       if (isAdminPath) {
         const userRole = (token as { role?: string; laravelUser?: { role?: string } })?.role || (token as { laravelUser?: { role?: string } })?.laravelUser?.role;
         if (userRole !== 'admin') {
-          return NextResponse.redirect(new URL('/', req.url));
+          return NextResponse.redirect(new URL(inLocale('/'), req.url));
         }
       }
     } catch (error) {
       console.error('Middleware authentication error:', error);
       // If there's an error with token verification, redirect to login
-      const url = new URL('/auth/signin', req.url);
-      url.searchParams.set('callbackUrl', pathname);
+      const url = new URL(inLocale('/auth/signin'), req.url);
+      url.searchParams.set('callbackUrl', inLocale(pathname));
       return NextResponse.redirect(url);
     }
   }

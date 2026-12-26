@@ -95,7 +95,7 @@ export default function ConfirmPurchaseModal({
       </div>
 
       {recipientLines.length > 0 && (
-        <p className="w-full text-xs text-neutral-400 dark:text-gray-400 mt-3 text-center">
+        <p className="w-full text-xs text-gray-600 dark:text-gray-400 mt-3 text-center">
           {isArabic
             ? 'يرجى التأكد من صحة المستلم أعلاه — لا يمكن التراجع عن الطلب بعد الإرسال.'
             : "Double-check the recipient above — this can't be undone once submitted."}
@@ -117,7 +117,7 @@ export default function ConfirmPurchaseModal({
 function Row({ label, value, bold, emphasize, ltr }: { label: string; value: string; bold?: boolean; emphasize?: boolean; ltr?: boolean }) {
   return (
     <div className="flex justify-between items-baseline gap-3">
-      <span className="text-neutral-400 dark:text-gray-400">{label}</span>
+      <span className="text-gray-600 dark:text-gray-400">{label}</span>
       <span
         className={
           emphasize
@@ -127,7 +127,7 @@ function Row({ label, value, bold, emphasize, ltr }: { label: string; value: str
             : 'text-app-black dark:text-white text-end break-all'
         }
       >
-        {ltr ? <bdi dir="ltr">{value}</bdi> : value}
+        <bdi dir={ltr ? 'ltr' : 'auto'}>{value}</bdi>
       </span>
     </div>
   );
