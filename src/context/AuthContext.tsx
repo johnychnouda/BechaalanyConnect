@@ -3,10 +3,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { signOut, signIn } from "next-auth/react";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { clearSessionCache } from '@/utils/api';
+import { clearSessionCache, setSessionReplacedHandler, setSigningOut } from '@/utils/api';
 import { useAppSession } from '@/hooks/use-session';
 import { useLanguage } from '@/hooks/use-language';
 import { useCreditsStore } from '@/store/credits.store';
+import { useNotificationStore } from '@/store/notification.store';
 import { creditsService } from '@/services/credits.service';
 import { fetchCurrentUser } from '@/services/api.service';
 
@@ -104,6 +105,9 @@ interface AuthContextType {
   isRefreshing: boolean;
 }
 
+// Cached answers that belong to one customer.
+const USER_QUERY_KEYS = ['user-profile', 'user-order', 'user-order-usage', 'notifications', 'api-keys', 'two-factor-status'];
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -137,6 +141,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refetchInterval: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
   });
+
+  // Nothing of one customer may stay on screen, or be sent, once they are signed out or
+  // another tab signed in again.
+  const forgetUserData = useCallback(() => {
+    USER_QUERY_KEYS.forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
+    useNotificationStore.getState().setNotifications([]);
+    setBalance(0);
+  }, [queryClient, setBalance]);
+
+  useEffect(() => {
+    if (status !== 'unauthenticated') return;
+    clearSessionCache();
+    forgetUserData();
+  }, [status, forgetUserData]);
+
+  useEffect(() => {
+    setSessionReplacedHandler(() => {
+      forgetUserData();
+      void update();
+    });
+    return () => setSessionReplacedHandler(null);
+  }, [forgetUserData, update]);
 
   // Mirror the fresh balance into the credits store (the single real-time source the
   // header/indicator read) and propagate a changed verification_status back into the
@@ -173,7 +199,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [session?.laravelToken, refetchProfile, queryClient]);
 
   const user = useMemo(() => {
-    if (!sessionUser && !profile) return null;
+    // Only 'unauthenticated': the status is also 'loading' for a moment during update().
+    if (status === 'unauthenticated' || (!sessionUser && !profile)) return null;
     const pu = profile?.user;
     return {
       id: sessionUser?.id ?? pu?.id?.toString() ?? '',
@@ -198,7 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       verification_status: (pu?.verification_status || sessionUser?.verification_status || 'unsubmitted'),
       api_enabled: Boolean(pu?.api_enabled),
     };
-  }, [sessionUser, profile]);
+  }, [status, sessionUser, profile]);
 
   const token = sessionToken;
   const isAdmin = user?.role === 'admin';
@@ -241,6 +268,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       // Call Laravel logout endpoint first if we have a token
       if (session?.laravelToken) {
+        setSigningOut(session.laravelToken);
         try {
           await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/${locale}/logout`, {
             method: 'POST',
@@ -259,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearSessionCache();
       queryClient.removeQueries({ queryKey: ['user-profile'] });
     } catch (error) {
+      setSigningOut(null);
       setLoading(false);
       throw error;
     }

@@ -13,6 +13,7 @@ import {
 import { useLanguage } from '@/hooks/use-language';
 import api from '@/utils/api';
 import { formatDateTime } from '@/utils/date';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 /**
  * Reseller API keys. A customer the admin has given API access (CMS Users page →
@@ -49,14 +50,6 @@ interface ApiKeysResponse {
 
 // The docs are served by the backend at /api-docs, one level above the /api base.
 const DOCS_URL = `${(process.env.NEXT_PUBLIC_API_BASE_URL || '').replace(/\/api\/?$/, '')}/api-docs`;
-
-function errorMessage(err: unknown, fallback: string): string {
-  const data = (
-    err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }
-  )?.response?.data;
-  const fieldError = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;
-  return fieldError || data?.message || fallback;
-}
 
 function CopyableSecret({
   value,
@@ -161,7 +154,7 @@ export default function ApiKeysPage() {
       queryClient.invalidateQueries({ queryKey: ['api-keys'] });
     },
     onError: err =>
-      setFormError(errorMessage(err, ar ? 'تعذّر إنشاء المفتاح.' : 'Could not create the key.')),
+      setFormError(getErrorMessage(err, ar ? 'تعذّر إنشاء المفتاح.' : 'Could not create the key.')),
   });
 
   const revoke = useMutation({
@@ -187,7 +180,7 @@ export default function ApiKeysPage() {
         .data,
     onSuccess: onWebhookDone,
     onError: err =>
-      setWebhookError(errorMessage(err, ar ? 'تعذّر حفظ الرابط.' : 'Could not save the webhook.')),
+      setWebhookError(getErrorMessage(err, ar ? 'تعذّر حفظ الرابط.' : 'Could not save the webhook.')),
   });
 
   const rotateSecret = useMutation({
@@ -196,7 +189,7 @@ export default function ApiKeysPage() {
     onSuccess: onWebhookDone,
     onError: err =>
       setWebhookError(
-        errorMessage(err, ar ? 'تعذّر تغيير المفتاح السري.' : 'Could not rotate the secret.')
+        getErrorMessage(err, ar ? 'تعذّر تغيير المفتاح السري.' : 'Could not rotate the secret.')
       ),
   });
 
@@ -206,7 +199,7 @@ export default function ApiKeysPage() {
     onError: err => {
       setWebhookNotice(null);
       setWebhookError(
-        errorMessage(err, ar ? 'لم يتم تسليم حدث الاختبار.' : 'The test event was not delivered.')
+        getErrorMessage(err, ar ? 'لم يتم تسليم حدث الاختبار.' : 'The test event was not delivered.')
       );
       queryClient.invalidateQueries({ queryKey: ['api-keys'] });
     },

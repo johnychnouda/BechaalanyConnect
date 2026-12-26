@@ -8,6 +8,7 @@ import { useForm, FieldValues } from "react-hook-form";
 import { authService } from "@/services/auth.service";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { getErrorMessage } from "@/utils/getErrorMessage";
+import { foldDigits } from "@/utils/lebanese-phone";
 import Link from "next/link";
 import PageLayout from "@/components/ui/page-layout";
 import { Button } from "@/components/ui/primitives/Button";
@@ -98,7 +99,7 @@ export default function SignupPage() {
   const validatePhone = (phone: string) => {
     const countryFormat = countries.find(c => c.slug === country);
     if (!countryFormat) return false;
-    const digits = phone.replace(/\D/g, "");
+    const digits = foldDigits(phone).replace(/\D/g, "");
     if (countryFormat.code === "+961") {
       return digits.length === 7 || digits.length === 8;
     }
@@ -116,7 +117,7 @@ export default function SignupPage() {
     setError("");
     setSuccess("");
     setSubmitLoading(true);
-    const phone = phonePrefix + data.phone;
+    const phone = phonePrefix + foldDigits(data.phone);
     try {
       const response = await authService.register({
         email: data.email,
@@ -247,11 +248,8 @@ export default function SignupPage() {
                 <FormField error={errors.phone?.message as string}>
                   <div className="flex rtl:flex-row-reverse items-center border border-app-red rounded-full px-4 py-2 bg-transparent focus-within:ring-2 focus-within:ring-app-red">
                     <div className="flex rtl:flex-row-reverse items-center mr-2 rtl:ml-2 rtl:mr-0">
-                      <span className="text-app-red text-base">
-                        +
-                      </span>
-                      <span className="text-app-red rtl:text-left">
-                        {phonePrefix}
+                      <span className="text-app-red text-base rtl:text-left" dir="ltr">
+                        {phonePrefix || "+"}
                       </span>
                     </div>
                     <input

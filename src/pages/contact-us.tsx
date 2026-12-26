@@ -1,5 +1,6 @@
 import SafeHtml from '@/components/ui/safe-html';
 import { safeUrl } from '@/utils/safe-url';
+import { toMessage } from '@/utils/error-message';
 import React, { useEffect, useState } from "react";
 import SeoHead from "@/components/ui/SeoHead";
 import Image from "next/image";
@@ -101,14 +102,7 @@ export default function ContactUs() {
       }, 5000);
     } catch (error) {
       console.error('Contact form submission error:', error);
-      const apiError = error as { response?: { data?: { message?: string; error?: string } } };
-      if (apiError.response?.data?.message) {
-        setSubmitError(apiError.response.data.message);
-      } else if (apiError.response?.data?.error) {
-        setSubmitError(apiError.response.data.error);
-      } else {
-        setSubmitError("An error occurred while submitting the form. Please try again.");
-      }
+      setSubmitError(toMessage(error, router.locale));
     } finally {
       setIsSubmitting(false);
     }

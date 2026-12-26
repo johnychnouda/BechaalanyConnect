@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRouter } from "next/router";
 import { useAuth } from '@/context/AuthContext';
 import {
   ArrowRightOnRectangleIcon,
@@ -11,7 +11,8 @@ import Image from "next/image";
 import { useLanguage } from "@/hooks/use-language";
 
 export default function AccountSidebar({ menuItems, logoutButton }: { onClose?: () => void, menuItems: DashboardMenuItem[] | null, logoutButton: string | null }) {
-  const currentPath = usePathname();
+  // Not usePathname(): it is null on the first render of a dynamic page (my-orders/[id]).
+  const currentPath = useRouter().asPath.split(/[?#]/)[0];
   const { logout, user } = useAuth();
   const { locale } = useLanguage();
 

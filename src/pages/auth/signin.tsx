@@ -129,6 +129,11 @@ export default function SigninPage() {
                 {error}
               </div>
             )}
+            {router.query.expired === "1" && !error && !success && (
+              <div className="w-full mb-4 text-center text-app-black dark:text-white text-xs sm:text-sm font-semibold" role="status">
+                {locale === "ar" ? "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى." : "Your session has expired. Please sign in again."}
+              </div>
+            )}
             {success && (
               <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold" role="status">
                 {

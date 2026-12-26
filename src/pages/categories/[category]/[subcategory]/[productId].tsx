@@ -19,6 +19,7 @@ import PendingApprovalModal from "@/components/ui/pending-approval-modal";
 import ConfirmPurchaseModal from "@/components/ui/confirm-purchase-modal";
 import { PRODUCT_TYPE_USER_ID, PRODUCT_TYPE_COIN, PRODUCT_TYPE_SOCIAL } from "@/constants/productTypes";
 import { toMessage, insufficientCreditsMessage } from "@/utils/error-message";
+import { isApiError } from "@/utils/api";
 import { useCreditsStore } from "@/store/credits.store";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/primitives/Input";
 import { LebanesePhoneInput } from "@/components/ui/lebanese-phone-input";
 import { AmountStepper } from "@/components/ui/amount-stepper";
 import { parseLebanesePhone } from "@/utils/lebanese-phone";
-import { amountSpecOf, amountTotal } from "@/utils/amount-input";
+import { amountSpecOf, amountTotal, fromCents, toCents } from "@/utils/amount-input";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
 import { formatAmount } from '@/utils/money';
@@ -147,6 +148,12 @@ const ProductPage: React.FC = () => {
   // Extra declared inputs beyond the two primary ones, keyed by the input's key.
   const [recipientFields, setRecipientFields] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+  // The input the server refused. Focused from an effect, because closing the confirmation
+  // first gives the focus back to the Buy button. An object, so a second refusal counts too.
+  const [refusedInput, setRefusedInput] = useState<{ key: string } | null>(null);
+  useEffect(() => {
+    if (refusedInput) document.getElementById(refusedInput.key)?.focus();
+  }, [refusedInput]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
 
@@ -605,7 +612,12 @@ const ProductPage: React.FC = () => {
       recipient_user: recipientUser,
       // Only the extra inputs this variation actually asks for.
       recipient_fields: Object.fromEntries(
-        inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => [spec.key, recipientFields[spec.key] ?? ''])
+        inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => {
+          const typed = recipientFields[spec.key] ?? '';
+          const cents = spec.kind === 'amount' ? toCents(typed) : null;
+          // "5." is priced here as $5 but the server refuses it: send the plain amount.
+          return [spec.key, cents === null ? typed : fromCents(cents)];
+        })
       ),
     };
     try {
@@ -674,6 +686,18 @@ const ProductPage: React.FC = () => {
       const refusedStatus = (error as { status?: number })?.status;
       if (typeof refusedStatus === 'number' && refusedStatus < 500 && refusedStatus !== 401 && refusedStatus !== 429) {
         clearOrderKey(orderPayload);
+      }
+
+      // The server names the input it refused and says why: show that on the input itself.
+      if (isApiError(error) && (error.code === 'recipient_invalid' || error.code === 'recipient_field_required')) {
+        const key = String(error.data?.field ?? '');
+        if (inputSpecs.some((spec) => spec.key === key)) {
+          setFieldErrors((prev) => ({ ...prev, [key]: error.message }));
+          setRefusedInput({ key });
+        } else {
+          showError(error.message);
+        }
+        return;
       }
 
       const shortfall = insufficientCreditsMessage(error, locale);
@@ -1028,7 +1052,7 @@ const ProductPage: React.FC = () => {
                   <FormField
                     key={spec.key}
                     label={text.label}
-                    error={spec.kind === 'amount' ? amountError : fieldErrors[spec.key]}
+                    error={spec.kind === 'amount' ? amountError ?? fieldErrors[spec.key] : fieldErrors[spec.key]}
                     hint={spec.kind === 'amount' && spec.range
                       ? (locale === 'ar'
                         ? `من $${spec.range.min} إلى $${spec.range.max} بمضاعفات $${spec.range.step}`

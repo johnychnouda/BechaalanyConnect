@@ -6,14 +6,14 @@ import { GetServerSideProps } from "next";
  * editing page is account-settings; redirect here (server-side, so there's
  * no client-rendered flash of the stub) rather than leaving a dead end.
  */
-export const getServerSideProps: GetServerSideProps = async () => {
-  // Next's i18n routing (next.config.js) locale-prefixes a relative
-  // `redirect.destination` on its own — matching the pattern already used by
-  // [subcategory]/index.tsx's single-product redirect — so this is not
-  // prefixed by hand here.
+export const getServerSideProps: GetServerSideProps = async ({ locale, defaultLocale }) => {
+  // Next does not add the locale to a redirect returned from getServerSideProps, so
+  // /ar/profile used to land on the English page.
+  const prefix = locale && locale !== defaultLocale ? `/${locale}` : "";
+
   return {
     redirect: {
-      destination: "/account-dashboard/account-settings",
+      destination: `${prefix}/account-dashboard/account-settings`,
       permanent: false,
     },
   };

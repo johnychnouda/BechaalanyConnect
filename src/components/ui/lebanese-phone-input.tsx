@@ -9,6 +9,9 @@ interface LebanesePhoneInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   locale?: string;
+  /** Injected by FormField. */
+  invalid?: boolean;
+  'aria-describedby'?: string;
 }
 
 /**
@@ -17,7 +20,7 @@ interface LebanesePhoneInputProps {
  * recharged as soon as it can be read, because the recharge is instant and cannot be undone.
  * The number is always left-to-right, also on the Arabic page.
  */
-export function LebanesePhoneInput({ id, name, value, onChange, placeholder, locale = 'en' }: LebanesePhoneInputProps) {
+export function LebanesePhoneInput({ id, name, value, onChange, placeholder, locale = 'en', invalid, 'aria-describedby': describedBy }: LebanesePhoneInputProps) {
   const parsed = parseLebanesePhone(value);
 
   return (
@@ -29,6 +32,8 @@ export function LebanesePhoneInput({ id, name, value, onChange, placeholder, loc
         inputMode="tel"
         autoComplete="tel-national"
         dir="ltr"
+        invalid={invalid}
+        aria-describedby={describedBy}
         value={value}
         onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
         className="text-start"

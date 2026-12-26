@@ -7,6 +7,7 @@ import { updateUserInfo, fetchCurrentUser, updateUserPassword } from "@/services
 import { useLanguage } from "@/hooks/use-language";
 import { toast } from "react-toastify";
 import { isStrongPassword, passwordRuleMessage } from "@/utils/password";
+import { toMessage } from "@/utils/error-message";
 import TwoFactorCard from "@/components/dashboard/two-factor-card";
 
 interface DropdownOption {
@@ -101,6 +102,7 @@ export default function AccountSettings() {
   const userTypes = generalData?.user_types || [];
   const { locale } = useLanguage();
   const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  const [infoError, setInfoError] = useState<string | null>(null);
 
   // Profile data state
   const [, setProfileData] = useState<unknown>(null);
@@ -217,6 +219,7 @@ export default function AccountSettings() {
       country: accountInfo.country,
       phone_number: accountInfo.phone.toString(),
     }
+    setInfoError(null);
     try {
       await updateUserInfo(locale, restructuredAccountInfo);
 
@@ -241,12 +244,13 @@ export default function AccountSettings() {
 
     } catch (error) {
       console.error("Error saving account info:", error);
-      toast.error(locale === 'en' ? 'Failed to save account info. Please try again.' : 'فشل تحديث بيانات الحساب. الرجاء المحاولة مرة أخرى.');
+      setInfoError(toMessage(error, locale));
     }
   };
 
   async function handleSecuritySubmit(e: React.FormEvent) {
     e.preventDefault();
+    setChangePasswordError(null);
     // The same rule as sign-up and reset; the server refuses a weaker one too.
     if (!isStrongPassword(security.newPassword)) {
       setChangePasswordError(passwordRuleMessage(locale));
@@ -266,18 +270,21 @@ export default function AccountSettings() {
       setSecurity({ oldPassword: "", newPassword: "", confirmPassword: "" });
 
     } catch (error) {
-      setChangePasswordError(error as string);
+      // The message, never the error object: React cannot render an object and the page crashed.
+      setChangePasswordError(toMessage(error, locale));
     }
 
   }
 
   const handleDiscard = () => {
     setSecurity({ oldPassword: "", newPassword: "", confirmPassword: "" });
+    setChangePasswordError(null);
     setShowSecurity(false);
   };
 
   const handleResetForm = () => {
     setAccountInfo({ ...originalAccountInfo });
+    setInfoError(null);
     toast.info(locale === 'en' ? 'Form reset to original values' : 'تم إعادة تعيين النموذج إلى القيم الأصلية');
   };
 
@@ -335,7 +342,7 @@ export default function AccountSettings() {
                 <div className="flex flex-col items-start gap-1 w-full mb-4">
                   <label className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.phone_number_placeholder}</label>
                   <div className="flex flex-row rtl:flex-row-reverse rtl:justify-end items-center p-[12px_24px] mt-2 gap-2 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <div className="font-normal text-[16px] text-[#070707] dark:text-white select-none text-start">{locale == 'en' ? `+${phonePrefix}` : `${phonePrefix}+` || ''}</div>
+                    <div className="font-normal text-[16px] text-[#070707] dark:text-white select-none text-start" dir="ltr">{phonePrefix}</div>
                     <div className="max-w-[calc(100%-70px)]">
                       <input
                         name="phone"
@@ -402,6 +409,12 @@ export default function AccountSettings() {
                     ? 'لتغيير نوع الحساب أو بيانات المتجر، يرجى التواصل مع الدعم.'
                     : 'To change your account type or store details, please contact support.'}
                 </p>
+
+                {infoError && (
+                  <div className="text-red-500 text-sm mb-4" role="alert">
+                    {infoError}
+                  </div>
+                )}
 
                 <div className="flex flex-row flex-nowrap w-full gap-4 overflow-x-auto mb-4">
                   <button
@@ -480,7 +493,7 @@ export default function AccountSettings() {
                 </div>
                 {
                   changePasswordError && (
-                    <div className="text-red-500 text-sm mb-4">
+                    <div className="text-red-500 text-sm mb-4" role="alert">
                       {changePasswordError}
                     </div>
                   )

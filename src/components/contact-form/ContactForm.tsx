@@ -3,6 +3,11 @@ import React from 'react'
 import { useRouter } from 'next/router'
 import { FieldErrors, UseFormRegister, UseFormHandleSubmit, SubmitHandler } from 'react-hook-form'
 import type { ContactFormData } from '@/pages/contact-us'
+import { foldDigits } from '@/utils/lebanese-phone'
+
+/** A phone number however people write it: "03 123 456", "+961-3-123456", "(961) 3 123456", Arabic digits. */
+const isPhoneNumber = (value: string) =>
+  /^(\+|00)?\d{7,15}$/.test(foldDigits(value).replace(/[\s().\-/]/g, ''))
 
 interface ContactFormProps {
   contactUsData: ContactUsDataType | null;
@@ -92,10 +97,7 @@ function ContactForm({
                         }`}
                     {...register("phone", {
                         required: router.locale === "ar" ? "يجب أن يكون لديك رقم هاتف" : "Phone number is required",
-                        pattern: {
-                            value: /^[\+]?[1-9][\d]{0,15}$/,
-                            message: router.locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number"
-                        }
+                        validate: (value) => isPhoneNumber(value) || (router.locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number")
                     })}
                 />
                 {errors.phone && (
@@ -153,6 +155,7 @@ function ContactForm({
                 <textarea
                     placeholder={contactUsData?.contact_page_setting.message_label || ''}
                     rows={6}
+                    maxLength={5000}
                     className={`w-full px-4 py-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#E93323] bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.message
                         ? 'border-red-500 dark:border-red-400'
                         : 'border-gray-300 dark:border-gray-600'

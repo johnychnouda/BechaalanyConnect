@@ -1,6 +1,6 @@
 import axios from 'axios';
 import Router from 'next/router';
-import { getSession } from 'next-auth/react';
+import { getSession, signOut } from 'next-auth/react';
 import type { Session } from 'next-auth';
 
 // Create axios instance with default config
@@ -167,12 +167,76 @@ const isApiError = (value: unknown): value is ApiError =>
 
 export { isApiError };
 
+/** Set by AuthContext: another tab signed in again, so this tab must read the new session. */
+let onSessionReplaced: (() => void) | null = null;
+export const setSessionReplacedHandler = (handler: (() => void) | null) => {
+    onSessionReplaced = handler;
+};
+
+// The Authorization header of the token already dealt with. The token and not a flag, so a
+// page's other requests failing together sign out once, and a later token can still expire.
+let endedAuthorization: string | null = null;
+
+/**
+ * Called by logout() before it revokes the token, so a request refused in between does not
+ * start a second sign-out with "Your session has expired". Pass null if the logout failed.
+ */
+export const setSigningOut = (token: string | null) => {
+    endedAuthorization = token ? `Bearer ${token}` : null;
+};
+
+/**
+ * The API refused this tab's token (revoked, expired, account disabled). The NextAuth cookie
+ * does not know that: without this the site kept showing the customer as signed in, with a
+ * balance of 0. Only called for a 401 to a request that carried a token, so a wrong password
+ * or a wrong two-factor code, which are sent without one, never sign anybody out.
+ */
+const endSession = async (authorization: string) => {
+    if (endedAuthorization === authorization) return;
+    endedAuthorization = authorization;
+
+    try {
+        const session = await getSession({ broadcast: false });
+        if (!session?.laravelToken) {
+            // Already signed out, or the session could not be read: a later 401 may try again.
+            endedAuthorization = null;
+            return;
+        }
+        if (`Bearer ${session.laravelToken}` !== authorization) {
+            sessionCache = session;
+            sessionCacheTime = Date.now();
+            onSessionReplaced?.();
+            return;
+        }
+
+        const path = Router.asPath;
+        if (/^\/account-(dashboard|verification)/.test(path)) {
+            const prefix = Router.locale && Router.locale !== Router.defaultLocale ? `/${Router.locale}` : '';
+            await signOut({ callbackUrl: `${prefix}/auth/signin?expired=1&callbackUrl=${encodeURIComponent(path)}` });
+            return;
+        }
+
+        // Anywhere else stay on the page, so a half-filled purchase form is not lost.
+        await signOut({ redirect: false });
+        clearSessionCache();
+    } catch (error) {
+        endedAuthorization = null;
+        console.error('Could not end the expired session:', error);
+    }
+};
+
 // Add response interceptor
 api.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response) {
             const { data, status } = error.response;
+
+            // Not awaited: the caller gets its error now and can show it.
+            const authorization = error.config?.headers?.Authorization;
+            if (status === 401 && typeof window !== 'undefined' && typeof authorization === 'string') {
+                void endSession(authorization);
+            }
 
             const apiError: ApiError = {
                 message: data?.message || 'Something went wrong. Please try again.',

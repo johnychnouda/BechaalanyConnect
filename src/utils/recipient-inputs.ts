@@ -4,7 +4,7 @@ import {
   PRODUCT_TYPE_SOCIAL,
   PRODUCT_TYPE_USER_ID,
 } from '@/constants/productTypes';
-import { parseLebanesePhone } from '@/utils/lebanese-phone';
+import { foldDigits, parseLebanesePhone } from '@/utils/lebanese-phone';
 import { AmountRange, isValidAmount } from '@/utils/amount-input';
 
 /**
@@ -49,7 +49,7 @@ const DEFAULT_CC = '961';
 
 /** "+9613123456" from what the customer typed, or null when it is not a phone number. */
 export function toE164(raw: string, defaultCc: string = DEFAULT_CC): string | null {
-  const text = raw.trim();
+  const text = foldDigits(raw.trim());
   let digits = text.replace(/\D+/g, '');
   const international = text.startsWith('+') || text.startsWith('00');
 

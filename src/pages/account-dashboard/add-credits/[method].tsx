@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useCreditOperations } from "@/services/credits.service";
 import { toMessage } from "@/utils/error-message";
+import { parseDollars } from "@/utils/amount-input";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { useLanguage } from "@/hooks/use-language";
 
@@ -43,7 +44,7 @@ export default function AddCreditMethod() {
 
   // const config = methodConfigs[method as string];
   const [sendValueInput, setSendValueInput] = useState('');
-  const sendValue = Number(sendValueInput) || 0;
+  const sendValue = parseDollars(sendValueInput);
   const [screenshot, setScreenshot] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -122,7 +123,7 @@ export default function AddCreditMethod() {
       return;
     }
 
-    if (!sendValue || sendValue <= 0) {
+    if (sendValue === null) {
       toast.error(locale === 'en' ? 'Please enter a valid amount' : 'الرجاء إدخال قيمة صالحة');
       return;
     }
@@ -190,16 +191,9 @@ export default function AddCreditMethod() {
                 type="text"
                 inputMode="decimal"
                 value={sendValueInput}
-                onChange={e => {
-                  const raw = e.target.value;
-                  // Allow only digits and at most one decimal point while typing, so
-                  // the displayed value never diverges from what was typed. A plain
-                  // Number() coercion on every keystroke rounded "10." back to "10"
-                  // as it was typed, making it impossible to enter a decimal amount.
-                  if (raw === '' || /^\d*\.?\d*$/.test(raw)) {
-                    setSendValueInput(raw);
-                  }
-                }}
+                // Kept exactly as typed and read on submit. Dropping characters while
+                // typing turned "10,5" into 105 and "-5" into 5.
+                onChange={e => setSendValueInput(e.target.value)}
                 placeholder="0.00"
                 className="font-normal text-[16px] leading-[19px] text-[#070707] bg-transparent border-none outline-none flex-1 min-w-0"
                 style={{ minWidth: '0' }}

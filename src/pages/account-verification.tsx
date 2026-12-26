@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
+import { useSession } from "next-auth/react";
 import Image from "next/image";
 import {
   FiCamera,
@@ -37,6 +38,7 @@ export default function AccountVerificationPage() {
   const { locale } = router;
   const isArabic = locale === "ar";
   const { user, isAuthenticated, loading, refreshUserData } = useAuth();
+  const { status: sessionStatus } = useSession();
 
   const [slots, setSlots] = useState<Record<SlotKey, SlotState>>({
     id_front: { blob: null, preview: null },
@@ -45,6 +47,9 @@ export default function AccountVerificationPage() {
   });
   const [activeCamera, setActiveCamera] = useState<SlotKey | null>(null);
   const [cameraError, setCameraError] = useState<SlotKey | null>(null);
+  // Unlike cameraError, not reset when another camera button is pressed: once the camera has
+  // failed, the selfie can be uploaded until the camera works.
+  const [cameraFailed, setCameraFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [showPendingModal, setShowPendingModal] = useState(false);
@@ -56,7 +61,8 @@ export default function AccountVerificationPage() {
 
   // Redirect users who don't belong here
   useEffect(() => {
-    if (loading) return;
+    // On a full load the session is not known yet: that is not the same as signed out.
+    if (loading || sessionStatus === "loading") return;
     if (!isAuthenticated || !user) {
       router.replace("/auth/signin?callbackUrl=/account-verification");
       return;
@@ -64,7 +70,7 @@ export default function AccountVerificationPage() {
     if (user.verification_status === "approved") {
       router.replace("/");
     }
-  }, [loading, isAuthenticated, user, router]);
+  }, [loading, sessionStatus, isAuthenticated, user, router]);
 
   const setSlot = (key: SlotKey, blob: Blob | null) => {
     setSlots((prev) => {
@@ -93,6 +99,7 @@ export default function AccountVerificationPage() {
         audio: false,
       });
       streamRef.current = stream;
+      setCameraFailed(false);
       setActiveCamera(target);
       // Wait for the video element to render before attaching the stream
       requestAnimationFrame(() => {
@@ -103,6 +110,7 @@ export default function AccountVerificationPage() {
       });
     } catch {
       setCameraError(target);
+      setCameraFailed(true);
     }
   };
 
@@ -255,18 +263,19 @@ export default function AccountVerificationPage() {
               {hasImage ? <FiRefreshCw className="h-5 w-5" /> : <FiCamera className="h-5 w-5" />}
               {takeLabel}
             </button>
-            {!isSelfie && (
-              <label className={`${outlineBtn} flex-1 cursor-pointer`}>
+            {(!isSelfie || cameraFailed) && (
+              // sr-only, not hidden: a hidden input cannot be reached with the keyboard.
+              <label className={`${outlineBtn} relative flex-1 cursor-pointer focus-within:ring-2 focus-within:ring-app-red focus-within:ring-offset-2`}>
                 <FiUpload className="h-5 w-5" />
                 {uploadLabel}
-                <input type="file" accept="image/*" onChange={handleUpload(key)} className="hidden" />
+                <input type="file" accept="image/*" aria-label={`${uploadLabel}: ${label}`} onChange={handleUpload(key)} className="sr-only" />
               </label>
             )}
           </div>
         )}
 
         {cameraError === key && (
-          <p className="text-xs text-red-600 mt-1">
+          <p className="text-xs text-red-600 mt-1" role="alert">
             {t(
               "Camera unavailable or permission denied. You can upload a photo instead.",
               "الكاميرا غير متاحة أو تم رفض الإذن. يمكنك تحميل صورة بدلاً من ذلك."
