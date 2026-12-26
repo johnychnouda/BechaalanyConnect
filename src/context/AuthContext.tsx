@@ -23,6 +23,9 @@ export interface Order {
   // orders placed before it was recorded.
   recipient_inputs?: { key: string; kind: string; label: { en?: string; ar?: string }; value: string }[] | null;
   statuses_id: number;
+  // Where the order really stands. `statuses_id` 1 only means an admin approved it: a
+  // supplier order is 'processing' until the supplier has delivered.
+  delivery_status?: 'pending' | 'processing' | 'delivered' | 'rejected';
   created_at: string;
   updated_at: string;
   product_variation: {

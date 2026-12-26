@@ -4,6 +4,8 @@ type OrderStatus = 'accepted' | 'rejected' | 'pending';
 
 interface OrderStatusTimelineProps {
   status: OrderStatus;
+  // Approved and handed to the supplier, not delivered yet.
+  processing?: boolean;
   placedAt: string;
   locale?: string;
 }
@@ -26,25 +28,27 @@ const XIcon = ({ color }: { color: string }) => (
 );
 
 /**
- * Placed → Under review → Delivered (or Rejected).
+ * Placed → Under review → Being delivered → Delivered (or Rejected).
  *
  * Manual review of every order stays, so this exists to make the wait legible rather
  * than silent — the middle node is the only one that stays visually "active" while an
  * admin has not yet acted, since that is genuinely the state the customer is in.
  */
-export default function OrderStatusTimeline({ status, placedAt, locale = 'en' }: OrderStatusTimelineProps) {
+export default function OrderStatusTimeline({ status, processing = false, placedAt, locale = 'en' }: OrderStatusTimelineProps) {
   const t = (en: string, ar: string) => (locale === 'ar' ? ar : en);
 
   const steps: { label: string; state: 'done' | 'active' | 'upcoming' | 'rejected'; color: string }[] = [
     { label: t('Placed', 'تم الطلب'), state: 'done', color: GREEN },
-    status === 'pending'
+    status === 'pending' && !processing
       ? { label: t('Under review', 'قيد المراجعة'), state: 'active', color: ORANGE }
       : { label: t('Reviewed', 'تمت المراجعة'), state: 'done', color: GREEN },
     status === 'rejected'
       ? { label: t('Rejected', 'مرفوض'), state: 'rejected', color: RED }
       : status === 'accepted'
         ? { label: t('Delivered', 'تم التسليم'), state: 'done', color: GREEN }
-        : { label: t('Delivered', 'تم التسليم'), state: 'upcoming', color: IDLE },
+        : processing
+          ? { label: t('Being delivered', 'قيد التسليم'), state: 'active', color: ORANGE }
+          : { label: t('Delivered', 'تم التسليم'), state: 'upcoming', color: IDLE },
   ];
 
   return (

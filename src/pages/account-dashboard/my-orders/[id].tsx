@@ -13,13 +13,12 @@ import { generateOrderReceiptFromProcessedOrder } from '@/utils/pdf-generator';
 import { formatDate } from '@/utils/date';
 import { toMessage } from '@/utils/error-message';
 import { isApiError } from '@/utils/api';
-import { toProcessedOrder } from '@/utils/order';
+import { deliveryStatusOf, toProcessedOrder } from '@/utils/order';
 import { useLanguage } from '@/hooks/use-language';
 import { useGlobalContext } from '@/context/GlobalContext';
 import type { Order } from '@/context/AuthContext';
 import { formatAmount } from '@/utils/money';
 
-const PENDING = 3;
 
 export default function OrderDetailPage() {
   const router = useRouter();
@@ -62,7 +61,11 @@ export default function OrderDetailPage() {
     // an admin decides — nothing left to watch once the order is accepted or rejected.
     refetchInterval: (query) => {
       const current = query.state.data as Order | undefined;
-      return current && current.statuses_id === PENDING ? 15000 : false;
+      if (!current) return false;
+      // Keep watching until the order is really finished: an approved supplier order is still
+      // on its way, and its code appears on this page when the supplier delivers.
+      const delivery = deliveryStatusOf(current);
+      return delivery === 'pending' || delivery === 'processing' ? 15000 : false;
     },
   });
 
@@ -72,7 +75,7 @@ export default function OrderDetailPage() {
   const { data: usageData } = useQuery({
     queryKey: ['user-order-usage', locale, orderId],
     queryFn: () => fetchOrderUsage(locale, orderId as string),
-    enabled: !!orderId && order?.statuses_id === 1,
+    enabled: !!orderId && !!order && deliveryStatusOf(order) === 'delivered',
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
@@ -136,9 +139,11 @@ export default function OrderDetailPage() {
   }
 
   const processed = toProcessedOrder(order, locale);
-  const isPending = order.statuses_id === PENDING;
-  const isRejected = order.statuses_id === 2;
-  const isAccepted = order.statuses_id === 1;
+  const delivery = deliveryStatusOf(order);
+  const isPending = delivery === 'pending';
+  const isProcessing = delivery === 'processing';
+  const isRejected = delivery === 'rejected';
+  const isAccepted = delivery === 'delivered';
   const unitPrice = parseFloat(order.total_price) / (order.quantity || 1);
 
   const handleDownload = async () => {
@@ -173,7 +178,15 @@ export default function OrderDetailPage() {
 
         {/* Status timeline */}
         <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6 bg-white dark:bg-[#2a2a2a] overflow-x-auto">
-          <OrderStatusTimeline status={processed.status} placedAt={formatDate(order.created_at)} locale={locale} />
+          <OrderStatusTimeline status={processed.status} processing={isProcessing} placedAt={formatDate(order.created_at)} locale={locale} />
+
+          {isProcessing && (
+            <p className="text-sm text-[#8E8E8E] dark:text-[#a0a0a0] mt-4">
+              {locale === 'en'
+                ? 'Your order is approved and is being delivered. This page will update on its own when it arrives.'
+                : 'تمت الموافقة على طلبك وهو قيد التسليم. سيتم تحديث هذه الصفحة تلقائياً عند وصوله.'}
+            </p>
+          )}
 
           {isPending && (
             <p className="text-sm text-[#8E8E8E] dark:text-[#a0a0a0] mt-4">

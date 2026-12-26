@@ -6,6 +6,7 @@ import { useGlobalContext } from "@/context/GlobalContext";
 import { updateUserInfo, fetchCurrentUser, updateUserPassword } from "@/services/api.service";
 import { useLanguage } from "@/hooks/use-language";
 import { toast } from "react-toastify";
+import { isStrongPassword, passwordRuleMessage } from "@/utils/password";
 import TwoFactorCard from "@/components/dashboard/two-factor-card";
 
 interface DropdownOption {
@@ -246,6 +247,11 @@ export default function AccountSettings() {
 
   async function handleSecuritySubmit(e: React.FormEvent) {
     e.preventDefault();
+    // The same rule as sign-up and reset; the server refuses a weaker one too.
+    if (!isStrongPassword(security.newPassword)) {
+      setChangePasswordError(passwordRuleMessage(locale));
+      return;
+    }
     // Save password logic
     const restructuredSecurity = {
       current_password: security.oldPassword,

@@ -7,6 +7,7 @@ import PageLayout from '@/components/ui/page-layout';
 import Card from '@/components/ui/card';
 import ImageWithFallback from '@/components/ui/image-with-fallback';
 import { fetchProductDetails, saveOrder } from '@/services/api.service';
+import { clearOrderKey, orderKeyFor } from '@/utils/order-key';
 import ComingSoon from '@/components/ui/coming-soon';
 import { useAuth } from '@/context/AuthContext';
 import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
@@ -597,17 +598,24 @@ const ProductPage: React.FC = () => {
 
   const submitOrder = async () => {
     setSubmitLoading(true);
+    const orderPayload = {
+      product_variation_id: selectedProductVariation?.id || 0,
+      quantity: qtyLocked ? 1 : quantity,
+      recipient_phone_number: parseLebanesePhone(recipientPhoneNumber)?.national ?? recipientPhoneNumber,
+      recipient_user: recipientUser,
+      // Only the extra inputs this variation actually asks for.
+      recipient_fields: Object.fromEntries(
+        inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => [spec.key, recipientFields[spec.key] ?? ''])
+      ),
+    };
     try {
+      // The same key for the same purchase until the server answers, so trying again after a
+      // lost reply returns the order that was already placed instead of buying a second one.
       const placedOrder = await saveOrder(router.locale || 'en', {
-        product_variation_id: selectedProductVariation?.id || 0,
-        quantity: qtyLocked ? 1 : quantity,
-        recipient_phone_number: parseLebanesePhone(recipientPhoneNumber)?.national ?? recipientPhoneNumber,
-        recipient_user: recipientUser,
-        // Only the extra inputs this variation actually asks for.
-        recipient_fields: Object.fromEntries(
-          inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => [spec.key, recipientFields[spec.key] ?? ''])
-        ),
+        ...orderPayload,
+        idempotency_key: orderKeyFor(orderPayload),
       });
+      clearOrderKey(orderPayload);
 
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
@@ -649,6 +657,25 @@ const ProductPage: React.FC = () => {
       // Insufficient credits gets its own message with the exact shortfall and a way
       // to act on it. Previously this whole branch rendered the raw rejection value,
       // which printed "[object Object]" on any network error.
+      // No reply at all: the order may or may not have gone through. Keep the key, so pressing
+      // Buy again asks about the same order, and say where to look.
+      if ((error as { code?: string })?.code === 'network') {
+        showError(
+          locale === 'ar'
+            ? 'لم يصلنا رد. قد يكون طلبك قد تم: تحقق من "طلباتي" قبل المحاولة مرة أخرى.'
+            : 'We did not get a reply. Your order may have gone through: check My Orders before trying again.'
+        );
+        return;
+      }
+
+      // The server answered with a refusal, so nothing was placed under this key. A 401
+      // (session expired) or a 429 (too many requests) never looked at the key: an earlier
+      // try whose reply was lost may have placed the order, so the key is kept for the next.
+      const refusedStatus = (error as { status?: number })?.status;
+      if (typeof refusedStatus === 'number' && refusedStatus < 500 && refusedStatus !== 401 && refusedStatus !== 429) {
+        clearOrderKey(orderPayload);
+      }
+
       const shortfall = insufficientCreditsMessage(error, locale);
 
       if (shortfall) {

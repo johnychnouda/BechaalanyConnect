@@ -8,6 +8,8 @@ import OrderCodes from '@/components/ui/order-codes';
 export interface ProcessedOrder {
   id: number;
   status: 'accepted' | 'rejected' | 'pending';
+  // Approved, and the supplier is still delivering it (shown as in progress, not as review).
+  processing?: boolean;
   title: string;
   value: string;
   date: string;

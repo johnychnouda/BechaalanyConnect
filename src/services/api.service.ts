@@ -137,9 +137,13 @@ export const saveOrder = async (locale: string, orderData: {
     recipient_user?: string;
     // Extra inputs a supplier declares for the variation, keyed by the input's key.
     recipient_fields?: Record<string, string>;
+    // Makes a repeat of this request return the first order instead of buying again.
+    idempotency_key?: string;
 }) => {
     try {
-        const { data } = await api.post(`/${locale}/save-order`, orderData);
+        // Longer than the default 10 s: giving up early on a request that takes money leaves
+        // the customer not knowing whether they paid.
+        const { data } = await api.post(`/${locale}/save-order`, orderData, { timeout: 30000 });
         return data;
     } catch (error) {
         throw error;

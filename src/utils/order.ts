@@ -11,10 +11,11 @@ import { formatLebanesePhone } from '@/utils/lebanese-phone';
  * second copy is how the two pages would eventually disagree on what "pending" means.
  */
 export function toProcessedOrder(order: Order, locale: string = 'en'): ProcessedOrder {
-  let status: 'accepted' | 'rejected' | 'pending' = 'pending';
-  if (order.statuses_id === 1) status = 'accepted';
-  else if (order.statuses_id === 2) status = 'rejected';
-  else if (order.statuses_id === 3) status = 'pending';
+  const delivery = deliveryStatusOf(order);
+  // 'accepted' is shown as delivered (green tick, codes). An approved order the supplier has
+  // not delivered yet stays in progress.
+  const status: 'accepted' | 'rejected' | 'pending' =
+    delivery === 'delivered' ? 'accepted' : delivery === 'rejected' ? 'rejected' : 'pending';
 
   const title = `${order.product_variation.product.name} | ${order.product_variation.name}`;
   const value = `$${formatAmount(order.total_price)}`;
@@ -24,6 +25,7 @@ export function toProcessedOrder(order: Order, locale: string = 'en'): Processed
   return {
     id: order.id,
     status,
+    processing: delivery === 'processing',
     title,
     value,
     date: order.created_at,
@@ -39,6 +41,17 @@ export function toProcessedOrder(order: Order, locale: string = 'en'): Processed
     },
     code: order?.code,
   };
+}
+
+/**
+ * Where an order stands for the customer. The API sends `delivery_status`; an older reply
+ * without it falls back to the admin status.
+ */
+export function deliveryStatusOf(order: Pick<Order, 'statuses_id' | 'delivery_status'>): 'pending' | 'processing' | 'delivered' | 'rejected' {
+  if (order.delivery_status) return order.delivery_status;
+  if (order.statuses_id === 1) return 'delivered';
+  if (order.statuses_id === 2) return 'rejected';
+  return 'pending';
 }
 
 /**
