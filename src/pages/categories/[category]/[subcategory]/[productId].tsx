@@ -23,6 +23,7 @@ import { useCreditOperations } from "@/services/credits.service";
 import SeoHead from "@/components/ui/SeoHead";
 import PendingApprovalModal from "@/components/ui/pending-approval-modal";
 import ConfirmPurchaseModal from "@/components/ui/confirm-purchase-modal";
+import OrderAlreadyPlacedModal from "@/components/ui/order-already-placed-modal";
 import { PRODUCT_TYPE_USER_ID, PRODUCT_TYPE_COIN, PRODUCT_TYPE_SOCIAL } from "@/constants/productTypes";
 import { toMessage, insufficientCreditsMessage } from "@/utils/error-message";
 import { isApiError } from "@/utils/api";
@@ -37,7 +38,7 @@ import { amountSpecOf, amountTotal, fromCents, toCents } from "@/utils/amount-in
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
 import { formatAmount } from '@/utils/money';
-import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, textFor, validateInput } from '@/utils/recipient-inputs';
+import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, purchaseIdentity, textFor, validateInput } from '@/utils/recipient-inputs';
 
 interface ProductVariation {
   id: number;
@@ -144,7 +145,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   const router = useRouter();
   const { deductFromBalance } = useCreditOperations();
   const creditsBalance = useCreditsStore((state) => state.balance);
-  const { user, isApproved, balanceStatus } = useAuth();
+  const { user, isApproved, balanceStatus, refreshUserData } = useAuth();
   const [showPendingModal, setShowPendingModal] = useState(false);
   const { refreshOrders, generalData } = useGlobalContext();
   const { locale = 'en' } = router;
@@ -187,6 +188,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     if (refusedInput) document.getElementById(refusedInput.key)?.focus();
   }, [refusedInput]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  // The order the server already had for this purchase (its first reply was lost).
+  const [earlierOrder, setEarlierOrder] = useState<{ id?: number } | null>(null);
 
 
   // The signed-in user's price tier, or null. Matched against product_price_variations
@@ -622,14 +625,32 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         })
       ),
     };
+    const identity = purchaseIdentity({
+      customerId: user?.id ?? '',
+      variationId: orderPayload.product_variation_id,
+      quantity: orderPayload.quantity,
+      specs: inputSpecs,
+      valueOf,
+    });
     try {
       // The same key for the same purchase until the server answers, so trying again after a
       // lost reply returns the order that was already placed instead of buying a second one.
-      const placedOrder = await saveOrder(router.locale || 'en', {
+      const { order: placedOrder, alreadyPlaced } = await saveOrder(router.locale || 'en', {
         ...orderPayload,
-        idempotency_key: orderKeyFor(orderPayload),
+        idempotency_key: orderKeyFor(identity),
       });
-      clearOrderKey(orderPayload);
+      clearOrderKey(identity);
+
+      if (alreadyPlaced) {
+        // Not a new order: nothing was charged now, so nothing is deducted here. The real
+        // balance is fetched, because the lost reply left the earlier charge out of it.
+        setSubmitLoading(false);
+        setShowConfirmModal(false);
+        setEarlierOrder({ id: placedOrder?.id });
+        refreshUserData(true);
+        refreshOrders();
+        return;
+      }
 
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
@@ -687,7 +708,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
       // try whose reply was lost may have placed the order, so the key is kept for the next.
       const refusedStatus = (error as { status?: number })?.status;
       if (typeof refusedStatus === 'number' && refusedStatus < 500 && refusedStatus !== 401 && refusedStatus !== 429) {
-        clearOrderKey(orderPayload);
+        clearOrderKey(identity);
       }
 
       // The server names the input it refused and says why: show that on the input itself.
@@ -1243,6 +1264,18 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         <PendingApprovalModal
           isOpen={showPendingModal}
           onClose={() => setShowPendingModal(false)}
+          locale={router.locale || 'en'}
+        />
+
+        <OrderAlreadyPlacedModal
+          isOpen={earlierOrder !== null}
+          onClose={() => setEarlierOrder(null)}
+          onBuyAnother={() => {
+            setEarlierOrder(null);
+            // The page itself says so, with a way to add credits, when the balance is too low.
+            if (!cannotAfford) setShowConfirmModal(true);
+          }}
+          orderId={earlierOrder?.id}
           locale={router.locale || 'en'}
         />
 

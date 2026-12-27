@@ -129,8 +129,9 @@ export const saveOrder = async (locale: string, orderData: {
     try {
         // Longer than the default 10 s: giving up early on a request that takes money leaves
         // the customer not knowing whether they paid.
-        const { data } = await api.post(`/${locale}/save-order`, orderData, { timeout: 30000 });
-        return data;
+        const { data, status } = await api.post(`/${locale}/save-order`, orderData, { timeout: 30000 });
+        // 201 for a new order, 200 when this key had already placed one: nothing was charged now.
+        return { order: data, alreadyPlaced: status === 200 };
     } catch (error) {
         throw error;
     }

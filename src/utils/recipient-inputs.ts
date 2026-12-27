@@ -5,7 +5,7 @@ import {
   PRODUCT_TYPE_USER_ID,
 } from '@/constants/productTypes';
 import { foldDigits, parseLebanesePhone } from '@/utils/lebanese-phone';
-import { AmountRange, isValidAmount } from '@/utils/amount-input';
+import { AmountRange, fromCents, isValidAmount, toCents } from '@/utils/amount-input';
 
 /**
  * What checkout asks the customer for. Mirrors the backend's RecipientInputs: the inputs a
@@ -86,6 +86,46 @@ export function validateInput(spec: InputSpec, rawValue: string): InputProblem {
     default:
       return value.length <= 255 ? null : 'invalid';
   }
+}
+
+/** What was typed in the one form the server stores it in, or as typed when it cannot be read. */
+function canonicalInput(kind: InputKind, rawValue: string): string {
+  const value = rawValue.trim();
+
+  switch (kind) {
+    case 'phone':
+      return parseLebanesePhone(value)?.national ?? value;
+    case 'whatsapp':
+      return toE164(value) ?? value;
+    case 'amount': {
+      const cents = toCents(value);
+      return cents === null ? value : fromCents(cents);
+    }
+    case 'user_id':
+      return foldDigits(value);
+    default:
+      return value;
+  }
+}
+
+/**
+ * Who is buying exactly what: what the order key is tied to (utils/order-key.ts). "+961 71 123
+ * 456" and "71123456" are one recipient to the server, so they are one purchase here, and only
+ * what checkout asks for counts, not a value left from another option.
+ */
+export function purchaseIdentity(purchase: {
+  customerId: string;
+  variationId: number;
+  quantity: number;
+  specs: InputSpec[];
+  valueOf: (key: string) => string;
+}) {
+  return {
+    customer: purchase.customerId,
+    variation: purchase.variationId,
+    quantity: purchase.quantity,
+    inputs: purchase.specs.map((spec) => [spec.key, canonicalInput(spec.kind, purchase.valueOf(spec.key))]),
+  };
 }
 
 export interface InputText {

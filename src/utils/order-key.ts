@@ -5,8 +5,8 @@
  * that never arrived (a timeout, a dropped connection) left the customer on the product
  * page with an error, and pressing Buy again paid for a second order.
  *
- * Each key is tied to exactly what is being bought, and kept in sessionStorage so a page
- * reload after a lost reply still sends the same one. There is one per purchase, so buying
+ * Each key is tied to who is buying exactly what (see `purchaseIdentity`), and kept in
+ * sessionStorage so a page reload after a lost reply still sends the same one. There is one per purchase, so buying
  * something else in between does not lose it. A key is cleared once the server has answered
  * about its purchase, either way: the next purchase is a new one. A 401 or a 429 is not such
  * an answer (the server never looked at the key), so the key is kept.
@@ -73,19 +73,16 @@ export function orderKeyFor(payload: unknown): string {
 
     const fingerprint = fingerprintOf(payload);
     const keys = read();
+    // Every try counts from now: a key that ran out between two tries bought a second order.
     const known = keys.find((s) => s.fingerprint === fingerprint);
-    if (known) {
-        return known.key;
-    }
-
-    const fresh: Stored = { fingerprint, key: newKey(), at: Date.now() };
-    inMemory = [...keys, fresh];
+    const current: Stored = { fingerprint, key: known?.key ?? newKey(), at: Date.now() };
+    inMemory = [...keys.filter((s) => s !== known), current];
     try {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(inMemory));
     } catch {
         // Private mode or a full store: the copy above still covers a retry on this page load.
     }
-    return fresh.key;
+    return current.key;
 }
 
 /** Call once the server has answered the checkout for this purchase, with an order or a refusal. */
