@@ -8,6 +8,8 @@ interface OrderAlreadyPlacedModalProps {
   /** Opens the confirmation step again, for a customer who does want a second one. */
   onBuyAnother: () => void;
   orderId?: number;
+  /** The earlier order was refused since, and its price was given back. */
+  rejected?: boolean;
   locale?: string;
 }
 
@@ -22,10 +24,11 @@ export default function OrderAlreadyPlacedModal({
   onClose,
   onBuyAnother,
   orderId,
+  rejected = false,
   locale = 'en',
 }: OrderAlreadyPlacedModalProps) {
   const isArabic = locale === 'ar';
-  const number = orderId ? ` #${orderId}` : '';
+  const number = orderId ? `#${orderId}` : '';
 
   return (
     <Modal
@@ -36,12 +39,20 @@ export default function OrderAlreadyPlacedModal({
       className="max-w-[420px]"
     >
       <p className="text-center text-app-black dark:text-white text-base mt-2 mb-6">
-        {isArabic ? (
+        {rejected ? (
+          isArabic ? (
+            <>
+              محاولتك السابقة سُجّلت، وهذا هو الطلب <bdi dir="ltr">{number}</bdi>، لكنه رُفض وأُعيد المبلغ إلى رصيدك. لم يُخصم شيء الآن.
+            </>
+          ) : (
+            `Your earlier try went through as order ${number}, but it was rejected and the price was returned to your balance. Nothing was charged now.`
+          )
+        ) : isArabic ? (
           <>
-            محاولتك السابقة نجحت، وهذا هو الطلب<bdi dir="ltr">{number}</bdi>. دفعت مرة واحدة فقط، ولم يُخصم شيء الآن.
+            محاولتك السابقة نجحت، وهذا هو الطلب <bdi dir="ltr">{number}</bdi>. دفعت مرة واحدة فقط، ولم يُخصم شيء الآن.
           </>
         ) : (
-          `Your earlier try went through as order${number}. You paid once, and nothing was charged now.`
+          `Your earlier try went through as order ${number}. You paid once, and nothing was charged now.`
         )}
       </p>
       <div className="w-full flex flex-col gap-2">

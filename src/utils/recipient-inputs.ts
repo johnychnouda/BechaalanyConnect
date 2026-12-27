@@ -61,6 +61,9 @@ export function toE164(raw: string, defaultCc: string = DEFAULT_CC): string | nu
     else if (digits.length <= 8) digits = defaultCc + digits;
   }
 
+  // "+961 03 …": the 0 is only dialled inside Lebanon. Other countries can need theirs.
+  digits = digits.replace(/^9610+/, '961');
+
   return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
 

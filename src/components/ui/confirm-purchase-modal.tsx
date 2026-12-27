@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Modal from '@/components/ui/modal';
 import { Button } from '@/components/ui/primitives/Button';
 import { formatAmount } from '@/utils/money';
+
+/** Longer than a double click, shorter than reading the summary. */
+const ARM_DELAY_MS = 600;
 
 interface ConfirmPurchaseModalProps {
   isOpen: boolean;
@@ -55,6 +58,18 @@ export default function ConfirmPurchaseModal({
   const isArabic = locale === 'ar';
   const resultingBalance = currentBalance - total;
 
+  // "Confirm purchase" can open right under the pointer that opened this step ("Buy another"),
+  // so the second click of a double click would buy unread.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setArmed(false);
+    };
+  }, [isOpen]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -103,7 +118,7 @@ export default function ConfirmPurchaseModal({
       )}
 
       <div className="w-full flex flex-col gap-2 mt-4">
-        <Button type="button" onClick={onConfirm} loading={loading} fullWidth size="lg">
+        <Button type="button" onClick={() => armed && onConfirm()} aria-disabled={!armed || undefined} loading={loading} fullWidth size="lg">
           {isArabic ? 'تأكيد وشراء' : 'Confirm purchase'}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose} disabled={loading} fullWidth>

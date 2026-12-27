@@ -189,7 +189,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   }, [refusedInput]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   // The order the server already had for this purchase (its first reply was lost).
-  const [earlierOrder, setEarlierOrder] = useState<{ id?: number } | null>(null);
+  const [earlierOrder, setEarlierOrder] = useState<{ id?: number; rejected: boolean } | null>(null);
 
 
   // The signed-in user's price tier, or null. Matched against product_price_variations
@@ -646,7 +646,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         // balance is fetched, because the lost reply left the earlier charge out of it.
         setSubmitLoading(false);
         setShowConfirmModal(false);
-        setEarlierOrder({ id: placedOrder?.id });
+        setEarlierOrder({ id: placedOrder?.id, rejected: Number(placedOrder?.statuses_id) === 2 });
         refreshUserData(true);
         refreshOrders();
         return;
@@ -661,6 +661,9 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         ? `${coinAmount.toLocaleString(locale)} ${isCoin ? selectedAmount.unitLabel || '' : ''}`.trim()
         : `Qty: ${quantity}`;
       deductFromBalance(total, `Purchase of ${productName} (${orderDetail}) for $${formatAmount(total)}`);
+      // Then the real figure. It also drops a profile reply that left before the order did and
+      // would put the old balance back.
+      refreshUserData(true);
       // Refresh orders after successful placement
       refreshOrders();
       // Reset form fields after successful submission
@@ -1276,6 +1279,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
             if (!cannotAfford) setShowConfirmModal(true);
           }}
           orderId={earlierOrder?.id}
+          rejected={earlierOrder?.rejected}
           locale={router.locale || 'en'}
         />
 

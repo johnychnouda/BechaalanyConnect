@@ -129,6 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // caches across components, and refetches on an interval / window focus.
   const {
     data: profile,
+    dataUpdatedAt: profileReadAt,
     isFetching: isRefreshing,
     isSuccess: profileLoadedOnce,
     isError: profileErrored,
@@ -184,7 +185,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (freshStatus && freshStatus !== sessionUser?.verification_status) {
       update({ verification_status: freshStatus });
     }
-  }, [profile, sessionUser?.verification_status, setBalance, update]);
+    // profileReadAt: an answer identical to the last one keeps the same `profile` object, while
+    // a purchase may have taken its price off the shown balance in between.
+  }, [profile, profileReadAt, sessionUser?.verification_status, setBalance, update]);
 
   // Keep the same signature callers rely on (e.g. after placing an order / adding credits).
   // A forced refresh invalidates the cache so every consumer of the shared query updates;
@@ -192,6 +195,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUserData = useCallback(async (forceRefresh: boolean = false) => {
     if (!session?.laravelToken) return;
     if (forceRefresh) {
+      // A first load still on its way is not replaced by invalidating: its older answer would win.
+      await queryClient.cancelQueries({ queryKey: ['user-profile'] });
       await queryClient.invalidateQueries({ queryKey: ['user-profile'] });
     } else {
       await refetchProfile();
