@@ -4,6 +4,8 @@ type OrderStatus = 'accepted' | 'rejected' | 'pending';
 
 interface OrderStatusTimelineProps {
   status: OrderStatus;
+  // Approved and handed to the supplier, not delivered yet.
+  processing?: boolean;
   placedAt: string;
   locale?: string;
 }
@@ -26,25 +28,27 @@ const XIcon = ({ color }: { color: string }) => (
 );
 
 /**
- * Placed → Under review → Delivered (or Rejected).
+ * Placed → Under review → Being delivered → Delivered (or Rejected).
  *
  * Manual review of every order stays, so this exists to make the wait legible rather
  * than silent — the middle node is the only one that stays visually "active" while an
  * admin has not yet acted, since that is genuinely the state the customer is in.
  */
-export default function OrderStatusTimeline({ status, placedAt, locale = 'en' }: OrderStatusTimelineProps) {
+export default function OrderStatusTimeline({ status, processing = false, placedAt, locale = 'en' }: OrderStatusTimelineProps) {
   const t = (en: string, ar: string) => (locale === 'ar' ? ar : en);
 
   const steps: { label: string; state: 'done' | 'active' | 'upcoming' | 'rejected'; color: string }[] = [
     { label: t('Placed', 'تم الطلب'), state: 'done', color: GREEN },
-    status === 'pending'
+    status === 'pending' && !processing
       ? { label: t('Under review', 'قيد المراجعة'), state: 'active', color: ORANGE }
       : { label: t('Reviewed', 'تمت المراجعة'), state: 'done', color: GREEN },
     status === 'rejected'
       ? { label: t('Rejected', 'مرفوض'), state: 'rejected', color: RED }
       : status === 'accepted'
         ? { label: t('Delivered', 'تم التسليم'), state: 'done', color: GREEN }
-        : { label: t('Delivered', 'تم التسليم'), state: 'upcoming', color: IDLE },
+        : processing
+          ? { label: t('Being delivered', 'قيد التسليم'), state: 'active', color: ORANGE }
+          : { label: t('Delivered', 'تم التسليم'), state: 'upcoming', color: IDLE },
   ];
 
   return (
@@ -66,13 +70,13 @@ export default function OrderStatusTimeline({ status, placedAt, locale = 'en' }:
             </div>
             <span
               className={`text-xs font-medium text-center leading-tight ${
-                step.state === 'upcoming' ? 'text-[#8E8E8E]' : 'text-[#070707] dark:text-white'
+                step.state === 'upcoming' ? 'text-gray-600 dark:text-[#a0a0a0]' : 'text-[#070707] dark:text-white'
               }`}
             >
               {step.label}
             </span>
             {i === 0 && (
-              <span className="text-[10px] text-[#8E8E8E] dark:text-[#a0a0a0] text-center">{placedAt}</span>
+              <span className="text-[10px] text-gray-600 dark:text-[#a0a0a0] text-center">{placedAt}</span>
             )}
           </div>
           {i < steps.length - 1 && (

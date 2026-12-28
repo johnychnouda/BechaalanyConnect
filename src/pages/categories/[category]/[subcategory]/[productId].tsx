@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import BackButton from '@/components/ui/back-button';
 import SafeHtml from '@/components/ui/safe-html';
@@ -7,17 +8,25 @@ import PageLayout from '@/components/ui/page-layout';
 import Card from '@/components/ui/card';
 import ImageWithFallback from '@/components/ui/image-with-fallback';
 import { fetchProductDetails, saveOrder } from '@/services/api.service';
+import { clearOrderKey, orderKeyFor } from '@/utils/order-key';
 import ComingSoon from '@/components/ui/coming-soon';
 import { useAuth } from '@/context/AuthContext';
-import { useCatalogAudienceKey } from '@/hooks/use-catalog-audience-key';
+import { catalogKey, useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
+import { loadCatalog } from '@/lib/server-catalog';
+import { userTypeOf } from '@/utils/catalog-audience';
+import { withSiteName } from '@/constants/page-seo';
+import { isolate } from '@/utils/bidi';
+import NotFound from '@/pages/404';
 import { showError, showSuccess } from '@/utils/toast';
 import { useGlobalContext } from "@/context/GlobalContext";
 import { useCreditOperations } from "@/services/credits.service";
 import SeoHead from "@/components/ui/SeoHead";
 import PendingApprovalModal from "@/components/ui/pending-approval-modal";
 import ConfirmPurchaseModal from "@/components/ui/confirm-purchase-modal";
+import OrderAlreadyPlacedModal from "@/components/ui/order-already-placed-modal";
 import { PRODUCT_TYPE_USER_ID, PRODUCT_TYPE_COIN, PRODUCT_TYPE_SOCIAL } from "@/constants/productTypes";
 import { toMessage, insufficientCreditsMessage } from "@/utils/error-message";
+import { isApiError } from "@/utils/api";
 import { useCreditsStore } from "@/store/credits.store";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
@@ -25,11 +34,11 @@ import { Input } from "@/components/ui/primitives/Input";
 import { LebanesePhoneInput } from "@/components/ui/lebanese-phone-input";
 import { AmountStepper } from "@/components/ui/amount-stepper";
 import { parseLebanesePhone } from "@/utils/lebanese-phone";
-import { amountSpecOf, amountTotal } from "@/utils/amount-input";
+import { amountSpecOf, amountTotal, fromCents, toCents } from "@/utils/amount-input";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
 import { formatAmount } from '@/utils/money';
-import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, textFor, validateInput } from '@/utils/recipient-inputs';
+import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, purchaseIdentity, textFor, validateInput } from '@/utils/recipient-inputs';
 
 interface ProductVariation {
   id: number;
@@ -116,37 +125,71 @@ interface SelectedAmount {
   details: ServiceDetails | null;
 }
 
-const ProductPage: React.FC = () => {
+interface ProductData {
+  product_variations: ProductVariation[];
+  product: Product;
+  subcategory: string;
+  category: string;
+  show_products_in_category?: boolean;
+}
+
+// Constants, so an empty list is the same list on every render.
+const NO_VARIATIONS: ProductVariation[] = [];
+const NO_PRODUCTS: Product[] = [];
+
+/** The quantity a variation starts at: its minimum, or 1 when only one can be bought. */
+const startQuantity = (amount: { maxQty?: number | null; minQty?: number } | null): number =>
+  !amount || amount.maxQty === 1 ? 1 : amount.minQty ?? 1;
+
+const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   const router = useRouter();
   const { deductFromBalance } = useCreditOperations();
   const creditsBalance = useCreditsStore((state) => state.balance);
-  const { user, isApproved, balanceStatus } = useAuth();
-  const audienceKey = useCatalogAudienceKey();
+  const { user, isApproved, balanceStatus, refreshUserData } = useAuth();
   const [showPendingModal, setShowPendingModal] = useState(false);
   const { refreshOrders, generalData } = useGlobalContext();
-  const { locale } = useRouter();
-  const { category: categorySlug, subcategory: subcategorySlug, productId: productSlug, single } = router.query;
-  const [isLoading, setIsLoading] = useState(true);
+  const { locale = 'en' } = router;
+  const { single } = router.query;
+  const categorySlug = String(router.query.category ?? '');
+  const subcategorySlug = String(router.query.subcategory ?? '');
+  const productSlug = String(router.query.productId ?? '');
+  const { data, error, notFound, isLoading, audience, reload } = useCatalogData<ProductData>(
+    ssr,
+    productSlug ? `/${locale}${catalogKey(categorySlug, subcategorySlug, productSlug)}` : '',
+    () => fetchProductDetails(locale, categorySlug, subcategorySlug, productSlug)
+  );
+  const productVariations = data?.product_variations ?? NO_VARIATIONS;
+  const product = data?.product;
+  const relatedProducts = product?.related_products ?? NO_PRODUCTS;
+  const currentCategory = data?.category ?? '';
+  const currentSubcategory = data?.subcategory ?? '';
+  // Subcategory hidden as a storefront level: its products live on the
+  // category page, so the breadcrumb and back button skip it.
+  const subcategoryHidden = Boolean(data?.show_products_in_category);
   const [submitLoading, setSubmitLoading] = useState(false);
   // Set when the API refuses an order for lack of credits, so the shortfall stays on
   // screen with an "Add credits" link rather than vanishing with the toast.
   const [creditShortfall, setCreditShortfall] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [productVariations, setProductVariations] = useState<ProductVariation[]>([]);
-  const [currentCategory, setCurrentCategory] = useState<string>('');
-  const [currentSubcategory, setCurrentSubcategory] = useState<string>('');
-  // Subcategory hidden as a storefront level: its products live on the
-  // category page, so the breadcrumb and back button skip it.
-  const [subcategoryHidden, setSubcategoryHidden] = useState<boolean>(false);
-  const [product, setProduct] = useState<Product>();
-  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
-  const [selectedAmount, setSelectedAmount] = useState<SelectedAmount | null>(null);
+  // Which variation is chosen; none chosen means the first. Only the id is state: names
+  // and prices come from the data, so they follow a language switch by themselves.
+  const [chosenId, setChosenId] = useState<number | null>(null);
   const [recipientPhoneNumber, setRecipientPhoneNumber] = useState('');
   const [recipientUser, setRecipientUser] = useState('');
   // Extra declared inputs beyond the two primary ones, keyed by the input's key.
-  const [recipientFields, setRecipientFields] = useState<Record<string, string>>({});
+  const [recipientFields, setRecipientFields] = useState<Record<string, string>>(() => {
+    const spec = amountSpecOf(productVariations[0]?.input_fields);
+    return spec ? { [spec.key]: String(spec.range.min) } : {};
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+  // The input the server refused. Focused from an effect, because closing the confirmation
+  // first gives the focus back to the Buy button. An object, so a second refusal counts too.
+  const [refusedInput, setRefusedInput] = useState<{ key: string } | null>(null);
+  useEffect(() => {
+    if (refusedInput) document.getElementById(refusedInput.key)?.focus();
+  }, [refusedInput]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  // The order the server already had for this purchase (its first reply was lost).
+  const [earlierOrder, setEarlierOrder] = useState<{ id?: number; rejected: boolean } | null>(null);
 
 
   // The signed-in user's price tier, or null. Matched against product_price_variations
@@ -157,11 +200,12 @@ const ProductPage: React.FC = () => {
   // present when /user/profile eager-loads it; when that load was dropped for performance
   // the match silently stopped hitting and every tier user saw the default price while
   // still being charged the tier price by OrderController.
-  const userTypeId = user?.user_types_id ?? null;
+  // Until the profile has loaded, the type the catalog was read for: the server-rendered
+  // page then shows the customer's own price from the first paint.
+  const userTypeId = user ? user.user_types_id ?? null : userTypeOf(audience);
 
   // Convert a product variation to the amounts format (localized fields)
-  const toAmount = useCallback(
-    (variation: ProductVariation, index: number): SelectedAmount => ({
+  const toAmount = (variation: ProductVariation, index: number): SelectedAmount => ({
       id: variation.id || index,
       amount: variation.name,
       // products_variations.price (and product_price_variations.price) are MySQL
@@ -186,66 +230,17 @@ const ProductPage: React.FC = () => {
       minQty: Math.max(1, Number(variation.min_order_quantity) || 1),
       isCustomAmount: variation.is_custom_amount !== false,
       details: variation.external_details ?? null,
-    }),
-    [userTypeId]
-  );
+    });
 
   const amounts: SelectedAmount[] = productVariations.map(toAmount);
+  const selectedAmount = amounts.find((a) => a.id === chosenId) ?? amounts[0] ?? null;
 
-
-  useEffect(() => {
-    if (!router.locale || !categorySlug || audienceKey === 'loading') return;
-    setIsLoading(true);
-    setError(null);
-    fetchProductDetails(router.locale, categorySlug as string, subcategorySlug as string, productSlug as string)
-      .then((data) => {
-        if (data && typeof data === 'object') {
-          setProductVariations(data.product_variations || []);
-          setProduct(data.product || {});
-          setRelatedProducts(data.product.related_products || []);
-          setCurrentCategory(data.category || '');
-          setCurrentSubcategory(data.subcategory || '');
-          setSubcategoryHidden(Boolean(data.show_products_in_category));
-        }
-        else {
-          console.error('Products data is invalid:', data);
-          setProductVariations([]);
-          setRelatedProducts([]);
-          setCurrentCategory('');
-          setCurrentSubcategory('');
-          setError(locale === 'ar' ? 'تعذر تحميل بيانات المنتج.' : 'We could not load this product.');
-        }
-      })
-      .catch((error) => {
-        console.error('Error fetching Products:', error);
-        setProductVariations([]);
-        setRelatedProducts([]);
-        setCurrentCategory('');
-        setCurrentSubcategory('');
-        setError(toMessage(error, locale));
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [router.locale, categorySlug, subcategorySlug, productSlug, audienceKey]);
-
-
-  // Keep the selected variation in sync with freshly fetched data (e.g. after a
-  // language switch), preserving the chosen variation by id but refreshing its
-  // localized fields (name, description, price). Falls back to the first variation.
-  useEffect(() => {
-    if (productVariations.length === 0) {
-      setSelectedAmount(null);
-      return;
-    }
-    const list = productVariations.map(toAmount);
-    setSelectedAmount((prev) => (prev ? list.find((a) => a.id === prev.id) ?? list[0] : list[0]));
-  }, [productVariations, toAmount]);
-
-  const [quantity, setQuantity] = useState(1);
+  // Set here as well as by the effect below, so the first price the server renders is
+  // already the one for the smallest order.
+  const [quantity, setQuantity] = useState(() => startQuantity(selectedAmount));
   // Coin Recharge: what the customer is typing in the coin field (digits only,
   // may be empty mid-edit). `quantity` holds the parsed coin count.
-  const [coinInput, setCoinInput] = useState('');
+  const [coinInput, setCoinInput] = useState(() => String(startQuantity(selectedAmount)));
 
   // Some variations are sold one at a time — the supplier's purchase endpoint has
   // no quantity parameter (usharez allocates exactly one quota bundle), so an order
@@ -259,7 +254,7 @@ const ProductPage: React.FC = () => {
   const selectedMinQty = selectedAmount?.minQty ?? 1;
   useEffect(() => {
     if (selectedId === undefined) return;
-    const start = selectedMaxQty === 1 ? 1 : selectedMinQty;
+    const start = startQuantity({ maxQty: selectedMaxQty, minQty: selectedMinQty });
     setQuantity(start);
     setCoinInput(String(start));
   }, [selectedId, selectedMaxQty, selectedMinQty]);
@@ -283,7 +278,7 @@ const ProductPage: React.FC = () => {
   const [arrowHintDone, setArrowHintDone] = useState(false);
 
   // The dropdown is shown only when there is a real choice. A single variation is
-  // already selected by the re-sync effect above, so it renders as plain text.
+  // already selected (the first one is), so it renders as plain text.
   // A coin product with several rows (fixed quotas next to a custom counter) shows it
   // too; a coin product with one row shows neither picker nor static row. Counted at
   // render time: supplier stock can change the number of variations between visits.
@@ -402,6 +397,8 @@ const ProductPage: React.FC = () => {
    * customer was told the product was an upcoming release — with no error, no retry,
    * and no hint that anything was wrong.
    */
+  if (notFound) return <NotFound />;
+
   if (error) {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
@@ -412,8 +409,8 @@ const ProductPage: React.FC = () => {
           <BackButton label={generalData?.settings.back_button_label} href={single || subcategoryHidden ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}`} />
         </div>
         <ErrorState
-          message={error}
-          onRetry={() => router.reload()}
+          message={toMessage(error, locale)}
+          onRetry={reload}
           retryLabel={locale === 'en' ? 'Try again' : 'إعادة المحاولة'}
           className="h-64"
         />
@@ -421,10 +418,26 @@ const ProductPage: React.FC = () => {
     );
   }
 
+  // Never a price: one page address, but each customer type has its own.
+  const seoHead = (
+    <SeoHead
+      seo={{
+        title: withSiteName(product?.name, locale),
+        description:
+          product?.description ||
+          (locale === 'ar'
+            ? `اشترِ ${isolate(product?.name ?? '')} من ${isolate(currentSubcategory)} على بشعلاني كونكت`
+            : `Buy ${product?.name} from ${currentSubcategory} on Bechaalany Connect`),
+        og: { image: product?.full_path?.image || generalData?.settings?.full_path?.logo, type: 'product' },
+      }}
+    />
+  );
+
   // No error, but nothing to sell — this is the real "Coming Soon" case.
   if (!selectedAmount) {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
+        {seoHead}
         <div className="w-full px-4 md:px-12 pt-6 pb-2">
           <Breadcrumb items={breadcrumbItems} />
         </div>
@@ -597,17 +610,47 @@ const ProductPage: React.FC = () => {
 
   const submitOrder = async () => {
     setSubmitLoading(true);
+    const orderPayload = {
+      product_variation_id: selectedProductVariation?.id || 0,
+      quantity: qtyLocked ? 1 : quantity,
+      recipient_phone_number: parseLebanesePhone(recipientPhoneNumber)?.national ?? recipientPhoneNumber,
+      recipient_user: recipientUser,
+      // Only the extra inputs this variation actually asks for.
+      recipient_fields: Object.fromEntries(
+        inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => {
+          const typed = recipientFields[spec.key] ?? '';
+          const cents = spec.kind === 'amount' ? toCents(typed) : null;
+          // "5." is priced here as $5 but the server refuses it: send the plain amount.
+          return [spec.key, cents === null ? typed : fromCents(cents)];
+        })
+      ),
+    };
+    const identity = purchaseIdentity({
+      customerId: user?.id ?? '',
+      variationId: orderPayload.product_variation_id,
+      quantity: orderPayload.quantity,
+      specs: inputSpecs,
+      valueOf,
+    });
     try {
-      const placedOrder = await saveOrder(router.locale || 'en', {
-        product_variation_id: selectedProductVariation?.id || 0,
-        quantity: qtyLocked ? 1 : quantity,
-        recipient_phone_number: parseLebanesePhone(recipientPhoneNumber)?.national ?? recipientPhoneNumber,
-        recipient_user: recipientUser,
-        // Only the extra inputs this variation actually asks for.
-        recipient_fields: Object.fromEntries(
-          inputSpecs.filter((spec) => !spec.key.startsWith('recipient_')).map((spec) => [spec.key, recipientFields[spec.key] ?? ''])
-        ),
+      // The same key for the same purchase until the server answers, so trying again after a
+      // lost reply returns the order that was already placed instead of buying a second one.
+      const { order: placedOrder, alreadyPlaced } = await saveOrder(router.locale || 'en', {
+        ...orderPayload,
+        idempotency_key: orderKeyFor(identity),
       });
+      clearOrderKey(identity);
+
+      if (alreadyPlaced) {
+        // Not a new order: nothing was charged now, so nothing is deducted here. The real
+        // balance is fetched, because the lost reply left the earlier charge out of it.
+        setSubmitLoading(false);
+        setShowConfirmModal(false);
+        setEarlierOrder({ id: placedOrder?.id, rejected: Number(placedOrder?.statuses_id) === 2 });
+        refreshUserData(true);
+        refreshOrders();
+        return;
+      }
 
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
@@ -618,6 +661,9 @@ const ProductPage: React.FC = () => {
         ? `${coinAmount.toLocaleString(locale)} ${isCoin ? selectedAmount.unitLabel || '' : ''}`.trim()
         : `Qty: ${quantity}`;
       deductFromBalance(total, `Purchase of ${productName} (${orderDetail}) for $${formatAmount(total)}`);
+      // Then the real figure. It also drops a profile reply that left before the order did and
+      // would put the old balance back.
+      refreshUserData(true);
       // Refresh orders after successful placement
       refreshOrders();
       // Reset form fields after successful submission
@@ -649,6 +695,37 @@ const ProductPage: React.FC = () => {
       // Insufficient credits gets its own message with the exact shortfall and a way
       // to act on it. Previously this whole branch rendered the raw rejection value,
       // which printed "[object Object]" on any network error.
+      // No reply at all: the order may or may not have gone through. Keep the key, so pressing
+      // Buy again asks about the same order, and say where to look.
+      if ((error as { code?: string })?.code === 'network') {
+        showError(
+          locale === 'ar'
+            ? 'لم يصلنا رد. قد يكون طلبك قد تم: تحقق من "طلباتي" قبل المحاولة مرة أخرى.'
+            : 'We did not get a reply. Your order may have gone through: check My Orders before trying again.'
+        );
+        return;
+      }
+
+      // The server answered with a refusal, so nothing was placed under this key. A 401
+      // (session expired) or a 429 (too many requests) never looked at the key: an earlier
+      // try whose reply was lost may have placed the order, so the key is kept for the next.
+      const refusedStatus = (error as { status?: number })?.status;
+      if (typeof refusedStatus === 'number' && refusedStatus < 500 && refusedStatus !== 401 && refusedStatus !== 429) {
+        clearOrderKey(identity);
+      }
+
+      // The server names the input it refused and says why: show that on the input itself.
+      if (isApiError(error) && (error.code === 'recipient_invalid' || error.code === 'recipient_field_required')) {
+        const key = String(error.data?.field ?? '');
+        if (inputSpecs.some((spec) => spec.key === key)) {
+          setFieldErrors((prev) => ({ ...prev, [key]: error.message }));
+          setRefusedInput({ key });
+        } else {
+          showError(error.message);
+        }
+        return;
+      }
+
       const shortfall = insufficientCreditsMessage(error, locale);
 
       if (shortfall) {
@@ -664,20 +741,7 @@ const ProductPage: React.FC = () => {
   return (
     productVariations.length > 0 ? (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark pb-24 lg:pb-0">
-        <SeoHead seo={{
-        title: `${currentSubcategory || subcategorySlug} ${selectedAmount.amount} - Bechaalany Connect`,
-        description: `Browse product ${currentSubcategory || subcategorySlug} ${selectedAmount.amount}`,
-        og: {
-          title: `${currentSubcategory || subcategorySlug} ${selectedAmount.amount} - Bechaalany Connect`,
-          description: `Browse product ${currentSubcategory || subcategorySlug} ${selectedAmount.amount}`,
-          image: generalData?.settings?.full_path?.logo || undefined,
-          url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${categorySlug}/${subcategorySlug}/${productSlug}`,
-          type: 'website',
-        },
-        canonical_url: `${process.env.NEXT_PUBLIC_SITE_URL}/categories/${categorySlug}/${subcategorySlug}/${productSlug}`,
-        meta_robots: 'index, follow',
-        keywords: `${currentSubcategory || subcategorySlug} ${selectedAmount.amount} - ${currentCategory || categorySlug} - Bechaalany Connect`,
-      }} />
+        {seoHead}
         <div className="w-full max-w-7xl mx-auto">
           {/* Breadcrumb */}
           <div className="w-full px-4 md:px-12 pt-6 pb-2">
@@ -696,7 +760,7 @@ const ProductPage: React.FC = () => {
                   <ImageWithFallback
                     // A supplier's custom amount row has no picture of its own.
                     src={selectedAmount.image || (amountSpec ? product?.full_path?.image ?? null : null)}
-                    alt={selectedAmount.amount}
+                    alt=""
                     className="object-cover"
                     fill
                     sizes="(max-width: 1024px) 100vw, 600px"
@@ -718,8 +782,8 @@ const ProductPage: React.FC = () => {
                     product's own name never appeared as a heading anywhere
                     on the page. A visually-hidden real <h1> carries that
                     without changing what's shown. */}
-                {product?.name && <h1 className="sr-only">{product.name}</h1>}
-                <div className="text-[28px] sm:text-[32px] font-bold text-app-red leading-tight" role="heading" aria-level={2}>{selectedAmount.amount}</div>
+                {product?.name && <h1 className="sr-only"><bdi>{product.name}</bdi></h1>}
+                <div className="text-[28px] sm:text-[32px] font-bold text-app-red leading-tight" role="heading" aria-level={2}><bdi>{selectedAmount.amount}</bdi></div>
                 {product?.description && (
                   <p className="text-gray-700 text-[15px] mt-2 dark:text-white">{product.description}</p>
                 )}
@@ -731,7 +795,7 @@ const ProductPage: React.FC = () => {
               {!isCoin && !showVariationPicker && (
               <div>
                 <p className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</p>
-                <p className="w-full px-4 py-2.5 rounded-full bg-gray-50 dark:bg-white/5 text-[16px] uppercase text-black dark:text-white">{selectedAmount.amount}</p>
+                <p className="w-full px-4 py-2.5 rounded-full bg-gray-50 dark:bg-white/5 text-[16px] uppercase text-black dark:text-white"><bdi>{selectedAmount.amount}</bdi></p>
               </div>
               )}
               {showVariationPicker && (
@@ -759,7 +823,7 @@ const ProductPage: React.FC = () => {
                       }
                     }}
                   >
-                    <span id="amount-value" className="text-start text-black dark:text-white">{amountLabel(selectedAmount)}</span>
+                    <span id="amount-value" className="text-start text-black dark:text-white"><bdi>{amountLabel(selectedAmount)}</bdi></span>
                     {/* The arrow: red on a tinted chip so it reads as "open me", a short
                         downward hint on first view (motion-safe only), and a rotation
                         when open. `!transition-transform` because the global theme
@@ -777,7 +841,7 @@ const ProductPage: React.FC = () => {
                         xmlns="http://www.w3.org/2000/svg"
                         className={`!transition-transform duration-200 ease-out ${dropdownOpen ? 'rotate-180' : ''}`}
                       >
-                        <path d="M6 9L11 14L16 9" stroke="#e73828" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M6 9L11 14L16 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
                   </button>
@@ -790,9 +854,9 @@ const ProductPage: React.FC = () => {
                           role="option"
                           aria-selected={amount.id === selectedAmount.id}
                           className={`text-start px-4 py-2 text-[16px] font-normal uppercase cursor-pointer ${amount.id === selectedAmount.id ? 'bg-app-red/10 text-black dark:text-white font-bold' : 'text-black dark:text-white'} hover:bg-app-red/20 transition-all rounded-[8px]`}
-                          onClick={() => { setSelectedAmount(amount); setDropdownOpen(false); dropdownTriggerRef.current?.focus(); }}
+                          onClick={() => { setChosenId(amount.id); setDropdownOpen(false); dropdownTriggerRef.current?.focus(); }}
                         >
-                          {amountLabel(amount)}
+                          <bdi>{amountLabel(amount)}</bdi>
                         </button>
                       ))}
                     </div>
@@ -806,10 +870,10 @@ const ProductPage: React.FC = () => {
                       <button
                         key={amount.id}
                         type="button"
-                        onClick={() => setSelectedAmount(amount)}
+                        onClick={() => setChosenId(amount.id)}
                         className="rounded-full border border-app-red px-3 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
                       >
-                        {amount.amount}
+                        <bdi>{amount.amount}</bdi>
                       </button>
                     ))}
                   </div>
@@ -934,7 +998,6 @@ const ProductPage: React.FC = () => {
                     // out RTL its numbers jump to the wrong end.
                     dir={details?.average_time ? 'ltr' : undefined}
                     readOnly
-                    tabIndex={-1}
                     value={details?.average_time || (locale === 'ar' ? 'غير متوفر بعد' : 'Not enough data yet')}
                   />
                 </FormField>
@@ -1001,7 +1064,7 @@ const ProductPage: React.FC = () => {
                   <FormField
                     key={spec.key}
                     label={text.label}
-                    error={spec.kind === 'amount' ? amountError : fieldErrors[spec.key]}
+                    error={spec.kind === 'amount' ? amountError ?? fieldErrors[spec.key] : fieldErrors[spec.key]}
                     hint={spec.kind === 'amount' && spec.range
                       ? (locale === 'ar'
                         ? `من $${spec.range.min} إلى $${spec.range.max} بمضاعفات $${spec.range.step}`
@@ -1207,6 +1270,19 @@ const ProductPage: React.FC = () => {
           locale={router.locale || 'en'}
         />
 
+        <OrderAlreadyPlacedModal
+          isOpen={earlierOrder !== null}
+          onClose={() => setEarlierOrder(null)}
+          onBuyAnother={() => {
+            setEarlierOrder(null);
+            // The page itself says so, with a way to add credits, when the balance is too low.
+            if (!cannotAfford) setShowConfirmModal(true);
+          }}
+          orderId={earlierOrder?.id}
+          rejected={earlierOrder?.rejected}
+          locale={router.locale || 'en'}
+        />
+
         <ConfirmPurchaseModal
           isOpen={showConfirmModal}
           onClose={() => !submitLoading && setShowConfirmModal(false)}
@@ -1262,4 +1338,10 @@ const ProductPage: React.FC = () => {
   );
 };
 
-export default ProductPage; 
+export default ProductPage;
+
+export const getServerSideProps: GetServerSideProps = async (context) => {
+  const { category, subcategory, productId } = context.params ?? {};
+  const result = await loadCatalog<ProductData>(context, catalogKey(category, subcategory, productId));
+  return result.status === 'not-found' ? { notFound: true } : { props: result.props };
+};

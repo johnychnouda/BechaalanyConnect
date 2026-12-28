@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { ProcessedOrder } from '@/components/dashboard/orderRow';
 import { formatAmount } from '@/utils/money';
+import { orderStatusLabel } from '@/utils/order-status';
 
 type JsPdfExtras = {
     addFileToVFS: (filename: string, data: string) => void;
@@ -12,8 +13,9 @@ type JsPdfExtras = {
 
 type ReceiptOrder = ProcessedOrder & { users_id?: number; locale?: string };
 
-// Cache to avoid re-fetching/registering the font per session
-let amiriFontRegistered = false;
+// Fetched once per visit. It is registered on every document: jsPDF keeps fonts per
+// document, so a second receipt used to come out in the default font, without Arabic.
+let amiriFont: Promise<{ regular: string; bold: string }> | null = null;
 
 const AMIRI_FONT_FAMILY = 'Amiri';
 const AMIRI_FONT_REGULAR_FILE = 'Amiri-Regular.ttf';
@@ -32,28 +34,54 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     return btoa(binary);
 }
 
-async function ensureAmiriFont(doc: jsPDF): Promise<void> {
-    if (amiriFontRegistered) return;
-    const [resRegular, resBold] = await Promise.all([
-        fetch(AMIRI_FONT_REGULAR_PUBLIC_PATH),
-        fetch(AMIRI_FONT_BOLD_PUBLIC_PATH),
-    ]);
-    if (!resRegular.ok) throw new Error('Failed to load Amiri Regular font');
-    if (!resBold.ok) throw new Error('Failed to load Amiri Bold font');
-    const [abRegular, abBold] = await Promise.all([
-        resRegular.arrayBuffer(),
-        resBold.arrayBuffer(),
-    ]);
-    const base64Regular = arrayBufferToBase64(abRegular);
-    const base64Bold = arrayBufferToBase64(abBold);
-    (doc as unknown as JsPdfExtras).addFileToVFS(AMIRI_FONT_REGULAR_FILE, base64Regular);
-    (doc as unknown as JsPdfExtras).addFileToVFS(AMIRI_FONT_BOLD_FILE, base64Bold);
-    (doc as unknown as JsPdfExtras).addFont(AMIRI_FONT_REGULAR_FILE, AMIRI_FONT_FAMILY, 'normal');
-    (doc as unknown as JsPdfExtras).addFont(AMIRI_FONT_BOLD_FILE, AMIRI_FONT_FAMILY, 'bold');
-    amiriFontRegistered = true;
+async function loadFont(path: string): Promise<string> {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`Failed to load ${path}`);
+    return arrayBufferToBase64(await response.arrayBuffer());
 }
 
-// Note: Avoid encoding transformations. jsPDF + Amiri can render Arabic directly.
+async function registerAmiriFont(doc: jsPDF): Promise<void> {
+    amiriFont ??= Promise.all([loadFont(AMIRI_FONT_REGULAR_PUBLIC_PATH), loadFont(AMIRI_FONT_BOLD_PUBLIC_PATH)])
+        .then(([regular, bold]) => ({ regular, bold }))
+        .catch((error) => {
+            amiriFont = null; // let the next download try again
+            throw error;
+        });
+    const { regular, bold } = await amiriFont;
+    const extras = doc as unknown as JsPdfExtras;
+    extras.addFileToVFS(AMIRI_FONT_REGULAR_FILE, regular);
+    extras.addFileToVFS(AMIRI_FONT_BOLD_FILE, bold);
+    extras.addFont(AMIRI_FONT_REGULAR_FILE, AMIRI_FONT_FAMILY, 'normal');
+    extras.addFont(AMIRI_FONT_BOLD_FILE, AMIRI_FONT_FAMILY, 'bold');
+}
+
+// An Arabic phrase, a Latin/number phrase, the spaces between them, or punctuation.
+const RTL_LINE_PARTS =
+    /[\u0600-\u06FF](?:[\u0600-\u06FF\s]*[\u0600-\u06FF])?|[^\s:·\u0600-\u06FF](?:[^·\u0600-\u06FF]*[^\s:·\u0600-\u06FF])?|\s+|[:·]/g;
+
+// A bracket around Arabic words is drawn on its own, and mirrored as on any Arabic page.
+const MIRRORED: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[' };
+
+/** "Netflix (" is "Netflix" and a bracket that belongs to the Arabic word after it. */
+function detachBrackets(part: string): string[] {
+    const count = (brackets: RegExp) => part.match(brackets)?.length ?? 0;
+    const extra = count(/[([]/g) - count(/[)\]]/g);
+    const pieces = extra > 0 ? part.match(/^(.*?)(\s*)([([])$/) : extra < 0 ? part.match(/^([)\]])(\s*)(.*)$/) : null;
+    return pieces ? pieces.slice(1).filter(Boolean) : [part];
+}
+
+/**
+ * Draws one right-to-left line ending at `right`. jsPDF orders mixed text wrongly ("11 GB"
+ * after an Arabic word comes out scrambled, dates reversed), so each phrase is drawn on its
+ * own, from right to left.
+ */
+function drawRtlLine(doc: jsPDF, line: string, right: number, y: number): void {
+    let x = right;
+    for (const part of (line.match(RTL_LINE_PARTS) ?? []).flatMap(detachBrackets)) {
+        if (part.trim()) doc.text(MIRRORED[part] ?? part, x, y, { align: 'right' });
+        x -= doc.getTextWidth(part);
+    }
+}
 
 export interface OrderReceiptData {
     orderId: number;
@@ -80,7 +108,7 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
         const doc = new jsPDF();
 
         // Register and use Amiri font for Arabic support
-        await ensureAmiriFont(doc);
+        await registerAmiriFont(doc);
         doc.setFont(AMIRI_FONT_FAMILY, 'normal');
         const isArabic = locale === 'ar';
 
@@ -94,7 +122,7 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
 
         // Add company logo/header
         doc.setFontSize(24);
-        doc.setTextColor(231, 56, 40); // #E73828
+        doc.setTextColor(191, 40, 27); // #bf281b
         doc.text('Bechaalany Connect', 105, 20, { align: 'center' });
 
         doc.setFontSize(12);
@@ -119,10 +147,10 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
             doc.text(`${locale === 'ar' ? 'التاريخ' : 'Date'}: ${orderData.orderDate}`, leftColX, 70);
             doc.text(`${locale === 'ar' ? 'الحالة' : 'Status'}: ${orderData.status}`, leftColX, 80);
         } else {
-            doc.text(`:${'تفاصيل الإيصال'}`, rightColX_AR, 50, { align: 'right' });
-            doc.text(`${'رقم الطلب'}: #${orderData.orderId}`, rightColX_AR, 60, { align: 'right' });
-            doc.text(`${'التاريخ'}: ${orderData.orderDate}`, rightColX_AR, 70, { align: 'right' });
-            doc.text(`${orderData.status} :${'الحالة'} `, rightColX_AR, 80, { align: 'right' });
+            drawRtlLine(doc, 'تفاصيل الإيصال:', rightColX_AR, 50);
+            drawRtlLine(doc, `رقم الطلب: #${orderData.orderId}`, rightColX_AR, 60);
+            drawRtlLine(doc, `التاريخ: ${orderData.orderDate}`, rightColX_AR, 70);
+            drawRtlLine(doc, `الحالة: ${orderData.status}`, rightColX_AR, 80);
         }
 
         // Right column (LTR) / Left column (RTL) - Customer Information
@@ -138,15 +166,15 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
                 doc.text(`${locale === 'ar' ? 'الهاتف' : 'Phone'}: ${orderData.Customer.phone_number}`, rightColX, 80);
             }
         } else {
-            doc.text(`:${'معلومات العميل'}`, leftColX_AR, 50, { align: 'right' });
+            drawRtlLine(doc, 'معلومات العميل:', leftColX_AR, 50);
             if (orderData.Customer?.username) {
-                doc.text(`${'الاسم'}: ${orderData.Customer.username}`, leftColX_AR, 60, { align: 'right' });
+                drawRtlLine(doc, `الاسم: ${orderData.Customer.username}`, leftColX_AR, 60);
             }
             if (orderData.Customer?.email) {
-                doc.text(`${orderData.Customer.email} :${'البريد الإلكتروني'} `, leftColX_AR, 70, { align: 'right' });
+                drawRtlLine(doc, `البريد الإلكتروني: ${orderData.Customer.email}`, leftColX_AR, 70);
             }
             if (orderData.Customer?.phone_number) {
-                doc.text(`${'الهاتف'}: ${orderData.Customer.phone_number}`, leftColX_AR, 80, { align: 'right' });
+                drawRtlLine(doc, `الهاتف: ${orderData.Customer.phone_number}`, leftColX_AR, 80);
             }
         }
             
@@ -169,6 +197,7 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
         const valueColWidth = 80;
         const totalTableWidth = labelColWidth + valueColWidth;
 
+        let rtlCellText: string[] = [];
         autoTable(doc, {
             startY: 100 , // Position table below customer info
             head: [
@@ -179,7 +208,7 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
             body: tableData,
             theme: 'grid',
             headStyles: {
-                fillColor: [231, 56, 40], // #E73828
+                fillColor: [214, 50, 36], // #d63224
                 textColor: 255,
                 fontStyle: 'bold',
                 font: AMIRI_FONT_FAMILY,
@@ -196,6 +225,20 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
                     data.cell.styles.font = AMIRI_FONT_FAMILY;
                     data.cell.styles.halign = 'right';
                 }
+            },
+            // The table lays the cells out from their text; the text itself is then drawn by
+            // drawRtlLine, for the same reason as the lines above.
+            willDrawCell: (data) => {
+                if (!isArabic) return;
+                rtlCellText = data.cell.text;
+                data.cell.text = [];
+            },
+            didDrawCell: (data) => {
+                if (!isArabic) return;
+                const size = doc.getFontSize() / doc.internal.scaleFactor;
+                rtlCellText.forEach((line, i) => {
+                    drawRtlLine(doc, line, data.cell.x + data.cell.width - data.cell.padding('right'), data.cell.y + data.cell.padding('top') + size * (0.85 + i * 1.15));
+                });
             },
             columnStyles: {
                 // For RTL, first column is Details (wider), second is Item (narrow)
@@ -216,8 +259,14 @@ export const generateOrderReceipt = async (orderData: OrderReceiptData, locale?:
 
         doc.setFontSize(8);
         doc.setTextColor(100, 100, 100);
-        doc.text(`${locale === 'ar' ? 'شكراً لشرائكم!' : 'Thank you for your purchase!'}`, 105, footerY, { align: 'center' });
-        doc.text(`${locale === 'ar' ? 'للدعم، تواصل مع فريق خدمة العملاء.' : 'For support, contact our customer service team.'}`, 105, footerY + 5, { align: 'center' });
+        const footer = locale === 'ar'
+            ? ['شكراً لشرائكم!', 'للدعم، تواصل مع فريق خدمة العملاء.']
+            : ['Thank you for your purchase!', 'For support, contact our customer service team.'];
+        footer.forEach((line, i) => {
+            const y = footerY + i * 5;
+            if (locale === 'ar') drawRtlLine(doc, line, 105 + doc.getTextWidth(line) / 2, y);
+            else doc.text(line, 105, y, { align: 'center' });
+        });
 
         // Generate filename
         const filename = `order-receipt-${orderData.orderId}-${new Date().toISOString().split('T')[0]}.pdf`;
@@ -257,13 +306,14 @@ export const generateOrderReceiptFromProcessedOrder = async (
         const receiptData: OrderReceiptData = {
             orderId: order.id,
             orderDate: order.date.split('T')[0],
-            status: order.status.charAt(0).toUpperCase() + order.status.slice(1),
+            status: orderStatusLabel(order, locale),
             productName: order.title.split(' | ')[0] || `${locale === 'ar' ? 'منتج غير معروف' : 'Unknown Product'}`,
-            productVariation: order.title.split(' | ')[1] || `${locale === 'ar' ? 'التغيير' : 'Standard'}`,
+            productVariation: order.title.split(' | ')[1] || `${locale === 'ar' ? 'قياسي' : 'Standard'}`,
             quantity: order.quantity,
             unitPrice: unitPrice,
             totalPrice: totalPrice,
-            recipientInfo: order.recipient_info,
+            // The PDF font has no glyph for the characters that keep a value in one piece.
+            recipientInfo: order.recipient_info.replace(/[\u2066-\u2069]/g, ''),
             Customer: {
                 username: customerName,
                 email: customerEmail,

@@ -1,3 +1,5 @@
+import { ErrorState } from '@/components/ui/primitives/ErrorState';
+import { toMessage } from '@/utils/error-message';
 import React, { useEffect, useMemo } from 'react';
 import styled from 'styled-components';
 import { useQuery } from '@tanstack/react-query';
@@ -185,9 +187,15 @@ const NotificationsPageContent: React.FC = () => {
   const {
     data: fetchedNotifications,
     isLoading,
+    isError,
+    error,
+    refetch,
   } = useQuery({
     queryKey: ['notifications', locale],
     enabled: Boolean(isAuthenticated && token),
+    // Never kept after leaving the page: deleting and marking as read change the store and
+    // the server, not this copy, so coming back would bring deleted notifications back.
+    gcTime: 0,
     networkMode: 'always',
     retry: false,
     queryFn: async () => {
@@ -405,9 +413,10 @@ const NotificationsPageContent: React.FC = () => {
                   <ActionBadge>{notifications.filter(n => n.readStatus === 'read').length}</ActionBadge>
                 </ActionContent>
               </ActionButton>
+              {/* Only empties the screen, by the owner's decision: the delete buttons delete. */}
               <ActionButton onClick={clearAll}>
                 <ActionContent>
-                  <ActionTitle>{isArabic ? 'حذف الكل' : 'Clear All'}</ActionTitle>
+                  <ActionTitle>{isArabic ? 'مسح الكل' : 'Clear All'}</ActionTitle>
                   <ActionBadge>{notifications.length}</ActionBadge>
                 </ActionContent>
               </ActionButton>
@@ -457,6 +466,8 @@ const NotificationsPageContent: React.FC = () => {
               <span className="empty-icon">⏳</span>
               <span className="empty-text">{isArabic ? 'جارٍ تحميل الإشعارات...' : 'Loading notifications...'}</span>
             </EmptyState>
+          ) : isError ? (
+            <ErrorState message={toMessage(error, locale)} onRetry={() => refetch()} />
           ) : hasNotifications ? (
             <>
               {Object.entries(groupedNotifications).map(([date, notifications]) => (
@@ -485,7 +496,7 @@ const NotificationsPageContent: React.FC = () => {
                             )}
                           </StatusIconContainer>
                           <NotifTexts>
-                            <NotifTitle>{notif.title}</NotifTitle>
+                            <NotifTitle dir="auto">{notif.title}</NotifTitle>
                             <NotifDesc>{notif.description}</NotifDesc>
                             {/* Credit-specific information */}
                             {/* {notif.type === 'credit' && notif.amount && (
@@ -503,7 +514,7 @@ const NotificationsPageContent: React.FC = () => {
                           </NotifTexts>
                         </NotifLeft>
                         <NotifRight>
-                          <NotifDate>{formatDate(notif.date)}</NotifDate>
+                          <NotifDate><bdi>{formatDate(notif.date)}</bdi></NotifDate>
                           <DeleteButton
                             onClick={(e) => {
                               e.stopPropagation();
@@ -585,7 +596,7 @@ const ButtonGroup = styled.div`
 `;
 
 const Header = styled.h1`
-  color: #E73828;
+  color: rgb(var(--app-red-text));
   font-size: 36px;
   font-weight: 600;
   line-height: 42px;
@@ -607,18 +618,18 @@ const ActionButton = styled.button`
   align-items: center;
   padding: 6px 12px;
   background: var(--color-app-off-white);
-  border: 1px solid #E73828;
+  border: 1px solid #d63224;
   border-radius: 20px;
   cursor: pointer;
   transition: all 0.2s ease;
 
   .dark & {
     background: var(--color-app-black);
-    border: 1px solid #E73828;
+    border: 1px solid #d63224;
   }
 
   &:hover {
-    background: #E73828;
+    background: #d63224;
     color: #fff;
   }
 `;
@@ -652,7 +663,7 @@ const ActionBadge = styled.span`
   min-width: clamp(16px, 1.5vw, 20px);
   height: clamp(16px, 1.5vw, 20px);
   padding: 0 6px;
-  background: #E73828;
+  background: #d63224;
   border-radius: 10px;
   font-size: clamp(9px, 1vw, 11px);
   font-weight: 500;
@@ -661,7 +672,7 @@ const ActionBadge = styled.span`
 
   ${ActionButton}:hover & {
     background: white;
-    color: #E73828;
+    color: rgb(var(--app-red-text));
   }
 `;
 
@@ -697,7 +708,7 @@ const FilterButton = styled.button<{ active: boolean }>`
   cursor: pointer;
   background: transparent;
   border: none;
-  color: ${props => props.active ? '#E73828' : 'var(--color-app-black)'};
+  color: ${props => props.active ? 'rgb(var(--app-red-text))' : 'var(--color-app-black)'};
   display: flex;
   align-items: center;
   gap: 8px;
@@ -705,7 +716,7 @@ const FilterButton = styled.button<{ active: boolean }>`
   white-space: nowrap;
 
   .dark & {
-    color: ${props => props.active ? '#E73828' : 'var(--color-app-white)'};
+    color: ${props => props.active ? 'rgb(var(--app-red-text))' : 'var(--color-app-white)'};
   }
 
   &::after {
@@ -715,12 +726,12 @@ const FilterButton = styled.button<{ active: boolean }>`
     left: 0;
     width: 100%;
     height: 2px;
-    background: ${props => props.active ? '#E73828' : 'transparent'};
+    background: ${props => props.active ? '#d63224' : 'transparent'};
     transition: background 0.2s ease;
   }
 
   &:hover {
-    color: #E73828;
+    color: rgb(var(--app-red-text));
   }
 
   @media (max-width: 768px) {
@@ -846,7 +857,7 @@ const StatusEllipse = styled.div<{ status: string }>`
   inset-inline-start: 0px;
   top: 0px;
   border-radius: 50%;
-  background: ${({ status }) => status === 'success' ? '#5FD568' : '#E73828'};
+  background: ${({ status }) => status === 'success' ? '#15803d' : '#d63224'};
 
   @media (max-width: 768px) {
     width: 28px;
@@ -922,7 +933,7 @@ const NotifTitle = styled.div`
   font-weight: 700;
   font-size: clamp(14px, 2vw, 20px);
   line-height: 1.2;
-  color: #E73828;
+  color: rgb(var(--app-red-text));
   width: 100%;
   word-wrap: break-word;
   overflow-wrap: break-word;
@@ -975,7 +986,7 @@ const DeleteButton = styled.button`
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #E73828;
+  background: #d63224;
   color: white;
   border: none;
   cursor: pointer;
@@ -1019,9 +1030,9 @@ const LoadMoreButton = styled.button`
   }
 
   &:hover {
-    background: #E73828;
+    background: #d63224;
     color: #fff;
-    border-color: #E73828;
+    border-color: #d63224;
   }
 
   @media (max-width: 768px) {
@@ -1040,7 +1051,7 @@ const EmptyState = styled.div`
   margin-top: 60px;
   .empty-icon {
     font-size: 3rem;
-    color: #E73828;
+    color: rgb(var(--app-red-text));
     margin-bottom: 12px;
   }
   .empty-text {

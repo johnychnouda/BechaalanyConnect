@@ -69,10 +69,10 @@ export default function ForgotPasswordPage() {
 
           <div className="bg-white rounded-lg shadow-md p-8">
             {error && (
-              <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold">{error}</div>
+              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{error}</div>
             )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold">{success}</div>
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold">{success}</div>
             )}
 
             <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
@@ -83,11 +83,12 @@ export default function ForgotPasswordPage() {
                   validate: value => validateEmail(value) || (locale === 'ar' ? 'يرجى إدخال بريد إلكتروني صالح.' : 'Please enter a valid email.'),
                 })}
                 placeholder={generalData?.logging_page_settings?.email_placeholder || (locale === 'ar' ? 'البريد الإلكتروني' : 'Email')}
+                aria-label={generalData?.logging_page_settings?.email_placeholder || (locale === 'ar' ? 'البريد الإلكتروني' : 'Email')}
                 autoComplete="username"
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black text-start"
               />
               {errors.email && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.email.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.email.message}</div>
               )}
 
               <button

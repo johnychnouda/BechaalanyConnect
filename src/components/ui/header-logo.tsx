@@ -32,11 +32,16 @@ export default function HeaderLogo() {
     <ButtonLink
       href="/"
       aria-label={label}
-      className={`${styles.link} w-[100px] sm:w-[150px] lg:w-[200px] min-w-0 rounded-lg`}
+      className={`${styles.link} w-[100px] sm:w-[150px] xl:w-[200px] min-w-0 rounded-lg`}
     >
       <span className={styles.lift}>
         <span className={styles.glow} aria-hidden="true" />
-        {src && <Image src={src} alt="" width={160} height={55} className={styles.img} />}
+        {src ? (
+          <Image src={src} alt="" width={160} height={55} className={styles.img} />
+        ) : (
+          // Same space as the logo, so the page does not move when it arrives.
+          <span className="block w-[160px] max-w-full aspect-[135/46]" />
+        )}
       </span>
     </ButtonLink>
   );

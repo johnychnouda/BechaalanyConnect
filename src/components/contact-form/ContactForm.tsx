@@ -3,6 +3,11 @@ import React from 'react'
 import { useRouter } from 'next/router'
 import { FieldErrors, UseFormRegister, UseFormHandleSubmit, SubmitHandler } from 'react-hook-form'
 import type { ContactFormData } from '@/pages/contact-us'
+import { foldDigits } from '@/utils/lebanese-phone'
+
+/** A phone number however people write it: "03 123 456", "+961-3-123456", "(961) 3 123456", Arabic digits. */
+const isPhoneNumber = (value: string) =>
+  /^(\+|00)?\d{7,15}$/.test(foldDigits(value).replace(/[\s().\-/]/g, ''))
 
 interface ContactFormProps {
   contactUsData: ContactUsDataType | null;
@@ -43,10 +48,13 @@ function ContactForm({
                 <input
                     type="text"
                     placeholder={contactUsData?.contact_page_setting.name_label || ''}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E93323] bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.name
+                    aria-label={contactUsData?.contact_page_setting.name_label || undefined}
+                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-app-red bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.name
                         ? 'border-red-500 dark:border-red-400'
                         : 'border-gray-300 dark:border-gray-600'
                         }`}
+                    autoComplete="name"
+                    aria-invalid={Boolean(errors.name)}
                     {...register("name", {
                         required: router.locale === "ar" ? "يجب أن يكون لديك اسم" : "Name is required"
                     })}
@@ -62,10 +70,13 @@ function ContactForm({
                 <input
                     type="email"
                     placeholder={contactUsData?.contact_page_setting.email_label || ''}
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E93323] bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.email
+                    aria-label={contactUsData?.contact_page_setting.email_label || undefined}
+                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-app-red bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.email
                         ? 'border-red-500 dark:border-red-400'
                         : 'border-gray-300 dark:border-gray-600'
                         }`}
+                    autoComplete="email"
+                    aria-invalid={Boolean(errors.email)}
                     {...register("email", {
                         required: router.locale === "ar" ? "يجب أن يكون لديك بريد إلكتروني" : "Email is required",
                         pattern: {
@@ -85,17 +96,17 @@ function ContactForm({
                 <input
                     type="tel"
                     placeholder={contactUsData?.contact_page_setting.phone_label || ''}
-                    className={`w-full text-start px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E93323] bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400
+                    aria-label={contactUsData?.contact_page_setting.phone_label || undefined}
+                    className={`w-full text-start px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-app-red bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400
        ${errors.phone
                             ? 'border-red-500 dark:border-red-400'
                             : 'border-gray-300 dark:border-gray-600'
                         }`}
+                    autoComplete="tel"
+                    aria-invalid={Boolean(errors.phone)}
                     {...register("phone", {
                         required: router.locale === "ar" ? "يجب أن يكون لديك رقم هاتف" : "Phone number is required",
-                        pattern: {
-                            value: /^[\+]?[1-9][\d]{0,15}$/,
-                            message: router.locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number"
-                        }
+                        validate: (value) => isPhoneNumber(value) || (router.locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number")
                     })}
                 />
                 {errors.phone && (
@@ -107,13 +118,17 @@ function ContactForm({
 
             {/* Subject dropdown */}
             <div className="relative">
-                <div
-                    className={`w-full px-4 py-3 border rounded-lg flex justify-between items-center bg-white dark:bg-[#181818] ${errors.subject
+                <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={isDropdownOpen}
+                    aria-label={[contactUsData?.contact_page_setting.subject_label, selectedSubject].filter(Boolean).join(': ')}
+                    className={`w-full px-4 py-3 border rounded-lg text-start text-app-red flex justify-between items-center bg-white dark:bg-[#181818] ${errors.subject
                         ? 'border-red-500 dark:border-red-400'
                         : 'border-gray-300 dark:border-gray-600'
                         }`}
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                    style={{ cursor: 'default', color: '#E93323' }}
+                    
                 >
                     <span className={`${selectedSubject ? "text-black dark:text-white" : "text-gray-500 dark:text-gray-400"}`}>
                         {selectedSubject || contactUsData?.contact_page_setting.subject_label}
@@ -121,7 +136,7 @@ function ContactForm({
                     <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 transition-transform ${isDropdownOpen ? "transform rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
-                </div>
+                </button>
                 <input
                     type="hidden"
                     {...register("subject", {
@@ -135,15 +150,18 @@ function ContactForm({
                 )}
 
                 {isDropdownOpen && (
-                    <div className="absolute left-0 right-0 mt-1 bg-white dark:bg-[#232323] border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg z-10">
+                    <div role="listbox" className="absolute left-0 right-0 mt-1 bg-white dark:bg-[#232323] border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg z-10">
                         {subjects && subjects.map((item, index) => (
-                            <div
+                            <button
                                 key={index}
-                                className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-[#181818] text-[#E93323] cursor-pointer"
+                                type="button"
+                                role="option"
+                                aria-selected={item === selectedSubject}
+                                className="block w-full text-start px-4 py-2 hover:bg-gray-100 dark:hover:bg-[#181818] text-app-red"
                                 onClick={() => handleSubjectSelect(item)}
                             >
                                 {item}
-                            </div>
+                            </button>
                         ))}
                     </div>
                 )}
@@ -152,8 +170,10 @@ function ContactForm({
             <div>
                 <textarea
                     placeholder={contactUsData?.contact_page_setting.message_label || ''}
+                    aria-label={contactUsData?.contact_page_setting.message_label || undefined}
                     rows={6}
-                    className={`w-full px-4 py-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#E93323] bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.message
+                    maxLength={5000}
+                    className={`w-full px-4 py-3 border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-app-red bg-white dark:bg-[#181818] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-400 ${errors.message
                         ? 'border-red-500 dark:border-red-400'
                         : 'border-gray-300 dark:border-gray-600'
                         }`}
@@ -197,7 +217,7 @@ function ContactForm({
             {!submitSuccess && (
                 <button
                     type="submit"
-                    className="w-full bg-[#E93323] text-white font-bold py-3 px-4 rounded-lg hover:bg-[#d62d1f] transform hover:scale-[1.02] transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                    className="w-full bg-app-red text-white font-bold py-3 px-4 rounded-lg hover:bg-app-red-hover transform hover:scale-[1.02] transition-all duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                     disabled={isSubmitting}
                 >
                     {isSubmitting ? (router.locale === 'en' ? 'Submitting...' : 'جاري الإرسال...') : (contactUsData?.contact_page_setting.button_text || 'Submit')}

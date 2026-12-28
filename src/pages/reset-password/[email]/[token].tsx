@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
     try {
       const lang = locale || 'en';
       const payload = {
-        email: decodeURIComponent(email || ""),
+        email: email || "", // the router has already decoded it once
         token: token,
         password: data.password,
         password_confirmation: data.confirmPassword,
@@ -84,10 +84,10 @@ export default function ResetPasswordPage() {
 
           <div className="bg-white rounded-lg shadow-md p-8">
             {error && (
-              <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold">{error}</div>
+              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{error}</div>
             )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold">{success}</div>
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold">{success}</div>
             )}
 
             <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
@@ -98,11 +98,12 @@ export default function ResetPasswordPage() {
                   validate: value => validatePassword(value) || passwordValidationMessage,
                 })}
                 placeholder={generalData?.logging_page_settings?.password_placeholder || (locale === 'ar' ? 'كلمة المرور الجديدة' : 'New password')}
+                aria-label={generalData?.logging_page_settings?.password_placeholder || (locale === 'ar' ? 'كلمة المرور الجديدة' : 'New password')}
                 autoComplete="new-password"
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black"
               />
               {errors.password && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.password.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.password.message}</div>
               )}
 
               <input
@@ -112,11 +113,12 @@ export default function ResetPasswordPage() {
                   validate: value => value === watch('password') || (locale === 'ar' ? 'كلمتا المرور غير متطابقتين.' : 'Passwords do not match.'),
                 })}
                 placeholder={generalData?.logging_page_settings?.confirm_password_placeholder || (locale === 'ar' ? 'تأكيد كلمة المرور' : 'Confirm password')}
+                aria-label={generalData?.logging_page_settings?.confirm_password_placeholder || (locale === 'ar' ? 'تأكيد كلمة المرور' : 'Confirm password')}
                 autoComplete="new-password"
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black"
               />
               {errors.confirmPassword && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.confirmPassword.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.confirmPassword.message}</div>
               )}
 
               <button

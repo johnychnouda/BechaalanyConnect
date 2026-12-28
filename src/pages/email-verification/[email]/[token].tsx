@@ -78,10 +78,10 @@ export default function EmailVerificationPage() {
 
           <div className="bg-white rounded-lg shadow-md p-8">
             {error && (
-              <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold">{error}</div>
+              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{error}</div>
             )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold">{success}</div>
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold">{success}</div>
             )}
 
             <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
@@ -92,10 +92,11 @@ export default function EmailVerificationPage() {
                   required: locale === "ar" ? "رمز التحقق مطلوب" : "Verification code is required",
                 })}
                 placeholder={locale === "ar" ? "رمز التحقق" : "Verification Code"}
+                aria-label={locale === "ar" ? "رمز التحقق" : "Verification Code"}
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black text-center"
               />
               {errors.code && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.code.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.code.message}</div>
               )}
 
               {/* The link proves the inbox, not who filled in the sign-up form, so the password is set here. */}
@@ -107,10 +108,11 @@ export default function EmailVerificationPage() {
                   minLength: { value: 8, message: locale === "ar" ? "ثمانية أحرف على الأقل، مع أحرف وأرقام" : "At least 8 characters, with letters and numbers" },
                 })}
                 placeholder={locale === "ar" ? "اختر كلمة مرور" : "Choose a password"}
+                aria-label={locale === "ar" ? "اختر كلمة مرور" : "Choose a password"}
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black text-center"
               />
               {errors.password && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.password.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.password.message}</div>
               )}
               <input
                 type="password"
@@ -119,10 +121,11 @@ export default function EmailVerificationPage() {
                   validate: (value) => value === getValues("password") || (locale === "ar" ? "كلمتا المرور غير متطابقتين" : "Passwords do not match"),
                 })}
                 placeholder={locale === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
+                aria-label={locale === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
                 className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black text-center"
               />
               {errors.passwordConfirmation && (
-                <div className="w-full mb-2 text-center text-red-600 text-xs sm:text-sm font-semibold">{errors.passwordConfirmation.message}</div>
+                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.passwordConfirmation.message}</div>
               )}
 
               <button

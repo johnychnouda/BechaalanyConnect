@@ -33,7 +33,7 @@ export default function AccountDashboard() {
     staleTime: 60 * 1000,
   });
   const profileData = profilePayload?.user;
-  const profileError = isProfileError ? 'Failed to load profile data. Please refresh the page.' : null;
+  const profileError = isProfileError ? (locale === 'ar' ? 'فشل تحميل بيانات الحساب. الرجاء تحديث الصفحة.' : 'Failed to load profile data. Please refresh the page.') : null;
 
   type RawOrder = { statuses_id: number; product_variation?: { name?: string; product?: { name?: string } } | null; created_at: string; total_price: string };
   type RawPayment = { statuses_id: number; credits_types?: { title?: string } | null; amount: string | number; created_at: string };
@@ -294,7 +294,7 @@ export default function AccountDashboard() {
                 <span className="font-semibold text-base leading-[19px] text-[#070707] dark:text-white">
                   {dashboardSettings?.dashboard_page_settings.balance_label}
                 </span>
-                <span className="font-semibold text-xl md:text-2xl leading-[28px] text-[#5FD568]">
+                <span className="font-semibold text-xl md:text-2xl leading-[28px] text-green-800 dark:text-[#5FD568]">
                   {isLoadingProfile ? (
                     <span className="animate-pulse">{locale === 'en' ? 'Loading...' : 'جاري التحميل...'}</span>
                   ) : (
@@ -326,7 +326,7 @@ export default function AccountDashboard() {
                 <span className="font-semibold text-base leading-[19px] text-[#070707] dark:text-white">
                   {dashboardSettings?.dashboard_page_settings.received_amount_label}
                 </span>
-                <span className="font-semibold text-xl md:text-2xl leading-[28px] text-[#5FD568]">
+                <span className="font-semibold text-xl md:text-2xl leading-[28px] text-green-800 dark:text-[#5FD568]">
                   {isLoadingProfile ? (
                     <span className="animate-pulse">{locale === 'en' ? 'Loading...' : 'جاري التحميل...'}</span>
                   ) : (
@@ -350,7 +350,7 @@ export default function AccountDashboard() {
               purchasedFilterLabel={dashboardSettings?.dashboard_page_settings.purchased_filter_label}
             />
             {dateFilter && dateFilter.from && dateFilter.to && (
-              <div className="flex items-center gap-2 text-sm text-[#8E8E8E] dark:text-[#fff]">
+              <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-[#fff]">
                 <span>{locale === 'en' ? 'Filtered by Date:' : 'تمت عملية التصفية بالتاريخ:'} {new Date(dateFilter.from).toLocaleDateString()} - {new Date(dateFilter.to).toLocaleDateString()}</span>
               </div>
             )}
@@ -379,7 +379,7 @@ export default function AccountDashboard() {
                 >
                   {isFetching ? locale === 'en' ? 'Loading...' : 'جاري التحميل...' : locale === 'en' ? 'Retry' : 'إعادة المحاولة'}
                 </button>
-                <p className="text-sm text-[#8E8E8E] dark:text-[#a0a0a0] text-center max-w-md">
+                <p className="text-sm text-gray-600 dark:text-[#a0a0a0] text-center max-w-md">
                   {
                     locale === 'en' ? 'If you see "Too Many Attempts" error, please wait a few minutes before retrying.' : 'إذا رأيت خطأ "Too Many Attempts", يرجى الإنتظار بضع دقائق قبل المحاولة مرة أخرى.'
                   }
@@ -429,28 +429,28 @@ export default function AccountDashboard() {
                       <div className="flex flex-col justify-center items-start p-0 gap-1 min-w-0">
                         <div className="flex flex-row items-center p-0 gap-1 w-full">
                           <span className="font-normal text-base leading-[19px] text-[#070707] dark:text-white truncate">
-                            {item.title.split(' | ')[0]}
+                            <bdi>{item.title.split(' | ')[0]}</bdi>
                           </span>
                           {item.title.includes(' | ') && (
                             <>
                               <span className="w-[1px] h-3 bg-app-red flex-shrink-0"></span>
                               <span className="font-normal text-base leading-[19px] text-[#070707] dark:text-white truncate">
-                                {item.title.split(' | ')[1]}
+                                <bdi>{item.title.split(' | ')[1]}</bdi>
                               </span>
                             </>
                           )}
                         </div>
-                        <span className="font-normal text-xs leading-[14px] text-[#8E8E8E] dark:text-[#a0a0a0]">
+                        <span className="font-normal text-xs leading-[14px] text-gray-600 dark:text-[#a0a0a0]">
                           {formatDate(item.date)}
                         </span>
                       </div>
                     </div>
                     {/* Right Section - Status and Prices */}
                     <div className="flex flex-row justify-end items-center gap-2 flex-shrink-0">
-                      {/* <span className="font-normal text-sm leading-[16px] text-[#8E8E8E] dark:text-[#a0a0a0] text-end">
+                      {/* <span className="font-normal text-sm leading-[16px] text-gray-600 dark:text-[#a0a0a0] text-end">
                           {item.status}
                         </span> */}
-                      <span className={`font-normal text-base leading-[19px] ${item.direction === 'up' ? 'text-app-red' : 'text-[#5FD568]'} text-end`}>
+                      <span className={`font-normal text-base leading-[19px] ${item.direction === 'up' ? 'text-app-red' : 'text-green-800 dark:text-[#5FD568]'} text-end`}>
                         {item.value}
                       </span>
                     </div>

@@ -50,20 +50,20 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
         {/* Title and Date */}
         <div className="flex flex-col justify-center items-start p-0 gap-1 min-w-0">
           <div className="flex flex-row items-center p-0 gap-1 w-full">
-            <span className="font-normal text-base leading-[19px] text-[#070707] truncate">
-              {title.split(' | ')[0]}
+            <span className="font-normal text-base leading-[19px] text-[#070707] dark:text-white truncate">
+              <bdi>{title.split(' | ')[0]}</bdi>
             </span>
             {title.includes(' | ') && (
               <>
                 <span className="w-[1px] h-3 bg-app-red flex-shrink-0"></span>
-                <span className="font-normal text-base leading-[19px] text-[#070707] truncate">
-                  {title.split(' | ')[1]}
+                <span className="font-normal text-base leading-[19px] text-[#070707] dark:text-white truncate">
+                  <bdi>{title.split(' | ')[1]}</bdi>
                 </span>
               </>
             )}
           </div>
-          <span className="font-normal text-xs leading-[14px] text-[#8E8E8E]">
-            {formatDate(date)}
+          <span className="font-normal text-xs leading-[14px] text-gray-600 dark:text-gray-400">
+            <bdi>{formatDate(date)}</bdi>
           </span>
         </div>
       </div>
@@ -72,7 +72,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
         <span className="font-normal text-base leading-[19px] line-through text-app-red text-end">
           {oldPrice}
         </span>
-        <span className="font-normal text-base leading-[19px] text-[#5FD568] text-end">
+        <span className="font-normal text-base leading-[19px] text-green-700 dark:text-green-400 text-end">
           {newPrice}
         </span>
       </div>

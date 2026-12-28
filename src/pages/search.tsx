@@ -29,7 +29,7 @@ const SearchPage = () => {
     const { name: searchTerm } = router.query;
     const [results, setResults] = useState<Product[]>([]);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
+    const [error, setError] = useState(false);
     const locale = router.locale;
 
     useEffect(() => {
@@ -38,16 +38,16 @@ const SearchPage = () => {
         // producing a validation error the user cannot act on.
         if (!searchTerm || typeof searchTerm !== 'string' || searchTerm.trim().length < 2) {
             setResults([]);
-            setError('');
+            setError(false);
             setLoading(false);
             return;
         }
         setLoading(true);
-        setError('');
+        setError(false);
         if (audienceKey === 'loading') return; // the catalog depends on who is signed in
         searchProducts(router.locale || 'en', searchTerm)
             .then((data: Product[]) => setResults(data))
-            .catch(() => setError('Error fetching results'))
+            .catch(() => setError(true))
             .finally(() => setLoading(false));
     }, [searchTerm, router.locale, audienceKey]);
 
@@ -55,13 +55,13 @@ const SearchPage = () => {
         <div className="container mx-auto px-4 py-6">
             <h1 className="text-2xl font-bold mb-4">{locale === 'ar' ? 'نتائج البحث' : 'Search Results'}</h1>
             {typeof searchTerm !== 'string' || !searchTerm ? (
-                <div className="text-gray-500">{locale === 'ar' ? 'الرجاء إدخال مصطلح البحث.' : 'Please enter a search term.'}</div>
+                <div className="text-gray-600 dark:text-gray-300">{locale === 'ar' ? 'الرجاء إدخال مصطلح البحث.' : 'Please enter a search term.'}</div>
             ) : loading ? (
-                <div className="text-gray-500">{locale === 'ar' ? 'جاري التحميل...' : 'Loading...'}</div>
+                <div className="text-gray-600 dark:text-gray-300">{locale === 'ar' ? 'جاري التحميل...' : 'Loading...'}</div>
             ) : error ? (
-                <div className="text-red-500">{error}</div>
+                <div className="text-red-600 dark:text-red-400" role="alert">{locale === 'ar' ? 'تعذر تحميل نتائج البحث. حاول مرة أخرى.' : 'We could not load the results. Please try again.'}</div>
             ) : results.length === 0 ? (
-                <div className="text-gray-400">{locale === 'ar' ? `لم يتم العثور على نتائج "${searchTerm}".` : `No results found for "${searchTerm}".`}</div>
+                <div className="text-gray-600 dark:text-gray-300">{locale === 'ar' ? <>لم يتم العثور على نتائج لـ «<bdi>{searchTerm}</bdi>».</> : <>No results found for “{searchTerm}”.</>}</div>
             ) : (
                 <ul className="divide-y divide-gray-100 bg-white dark:bg-background-dark rounded shadow">
                     {results.map(product => (
@@ -77,10 +77,10 @@ const SearchPage = () => {
                                     <Link href={href}>
                                 <div className="flex items-center gap-2">
                                     <div className="relative w-[50px] h-[50px] md:w-[70px] md:h-[70px] lg:w-[100px] lg:h-[100px] aspect-square rounded overflow-hidden">
-                                        <ImageWithFallback src={product.full_path?.image} alt={product.name} fill className="object-cover" placeholderClassName="p-2" />
+                                        <ImageWithFallback src={product.full_path?.image} alt="" fill className="object-cover" placeholderClassName="p-2" />
                                     </div>
                                     <div className="flex flex-col">
-                                        <p className="text-sm font-medium">{product.name}</p>
+                                        <p className="text-sm font-medium"><bdi>{product.name}</bdi></p>
                                     </div>
                                 </div>
                                     </Link>
@@ -94,4 +94,4 @@ const SearchPage = () => {
     );
 };
 
-export default SearchPage; 
+export default SearchPage;

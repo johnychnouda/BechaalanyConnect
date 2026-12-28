@@ -37,7 +37,7 @@ export default function QuotaUsageCard({ usage, locale }: Props) {
         )}
       </div>
 
-      {statusText && <p className="text-sm text-[#8E8E8E] dark:text-[#a0a0a0]">{statusText}</p>}
+      {statusText && <p className="text-sm text-gray-600 dark:text-[#a0a0a0]">{statusText}</p>}
 
       <div
         className="h-2.5 w-full rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"
@@ -52,19 +52,19 @@ export default function QuotaUsageCard({ usage, locale }: Props) {
 
       <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
-          <div className="text-[#8E8E8E] text-xs">{en ? 'Used' : 'المستهلك'}</div>
+          <div className="text-gray-600 dark:text-[#a0a0a0] text-xs">{en ? 'Used' : 'المستهلك'}</div>
           <div className="text-[#070707] dark:text-white font-medium">
             {fmt(usage.used)} {usage.unit}
           </div>
         </div>
         <div>
-          <div className="text-[#8E8E8E] text-xs">{en ? 'Remaining' : 'المتبقي'}</div>
+          <div className="text-gray-600 dark:text-[#a0a0a0] text-xs">{en ? 'Remaining' : 'المتبقي'}</div>
           <div className="text-[#070707] dark:text-white font-medium">
             {fmt(usage.remaining)} {usage.unit}
           </div>
         </div>
         <div>
-          <div className="text-[#8E8E8E] text-xs">{en ? 'Package' : 'الباقة'}</div>
+          <div className="text-gray-600 dark:text-[#a0a0a0] text-xs">{en ? 'Package' : 'الباقة'}</div>
           <div className="text-[#070707] dark:text-white font-medium">
             {fmt(usage.quota_size)} {usage.unit}
           </div>
@@ -72,7 +72,7 @@ export default function QuotaUsageCard({ usage, locale }: Props) {
       </div>
 
       {usage.refreshed_at && (
-        <p className="text-xs text-[#8E8E8E] dark:text-[#a0a0a0]">
+        <p className="text-xs text-gray-600 dark:text-[#a0a0a0]">
           {en ? 'Last updated' : 'آخر تحديث'}: {formatDateTime(usage.refreshed_at, locale)}
         </p>
       )}

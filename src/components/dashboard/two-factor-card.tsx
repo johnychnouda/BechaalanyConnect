@@ -126,8 +126,8 @@ export default function TwoFactorCard() {
       </div>
 
       {status.isLoading && <p className="text-sm text-gray-500">{t("Loading…", "جارٍ التحميل…")}</p>}
-      {status.isError && <p className="text-sm text-red-600">{t("Could not load this setting.", "تعذر تحميل هذا الإعداد.")}</p>}
-      {notice && step === "idle" && <p className="text-sm text-green-700 mb-3">{notice}</p>}
+      {status.isError && <p className="text-sm text-red-600 dark:text-red-400">{t("Could not load this setting.", "تعذر تحميل هذا الإعداد.")}</p>}
+      {notice && step === "idle" && <p className="text-sm text-green-700 dark:text-green-400 mb-3">{notice}</p>}
 
       {status.data && step === "idle" && !enabled && (
         <>
@@ -177,7 +177,7 @@ export default function TwoFactorCard() {
               </div>
             )}
           </dl>
-          {error && <p role="alert" className="text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-red-600 dark:text-red-400">{error}</p>}
           <p>
             {t("New phone, or running out of recovery codes?", "هاتف جديد أو أوشكت رموز الاسترداد على النفاد؟")}{" "}
             <Link href="/contact-us" className="font-semibold text-app-red underline">
@@ -194,7 +194,7 @@ export default function TwoFactorCard() {
             {t("Enter your password. If you signed in with Google, you can leave it empty right after signing in.", "أدخل كلمة المرور. إذا سجّلت الدخول عبر Google يمكنك تركها فارغة بعد تسجيل الدخول مباشرة.")}
           </p>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" aria-label={t("Password", "كلمة المرور")} />
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="flex gap-3">
             <Button type="button" loading={busy} onClick={begin}>
               {t("Continue", "متابعة")}
@@ -215,7 +215,7 @@ export default function TwoFactorCard() {
             {t("Or type this key:", "أو أدخل هذا المفتاح:")} <code>{setup.secret}</code>
           </p>
           <Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} autoComplete="one-time-code" dir="ltr" placeholder="123456" aria-label={t("Code", "الرمز")} />
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="flex gap-3">
             <Button type="button" loading={busy} onClick={confirm}>{t("Verify and turn on", "تحقق وفعّل")}</Button>
             <Button type="button" variant="outline" onClick={reset}>{t("Cancel", "إلغاء")}</Button>
@@ -235,7 +235,7 @@ export default function TwoFactorCard() {
             <Button type="button" variant="outline" onClick={copyCodes}>{copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</Button>
             <Button type="button" variant="outline" onClick={downloadCodes}>{t("Download .txt", "تنزيل .txt")}</Button>
           </div>
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
             {t("I saved them", "لقد حفظتها")}

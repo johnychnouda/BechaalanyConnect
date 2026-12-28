@@ -52,6 +52,7 @@ export default function SigninPage() {
   const router = useRouter();
   const { generalData } = useGlobalContext();
   const { locale } = useRouter();
+  const isArabic = locale === "ar";
 
   const {
     register,
@@ -115,9 +116,9 @@ export default function SigninPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-8">
           <div className="text-center">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
               {generalData?.logging_page_settings.sign_in_title}
-            </h2>
+            </h1>
             <p className="text-app-black dark:text-white text-sm sm:text-base mb-4 sm:mb-6">
               {generalData?.logging_page_settings.sign_in_subtitle}
             </p>
@@ -125,12 +126,17 @@ export default function SigninPage() {
 
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
             {error && (
-              <div className="w-full mb-4 text-center text-red-600 text-xs sm:text-sm font-semibold" role="alert">
+              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold" role="alert">
                 {error}
               </div>
             )}
+            {router.query.expired === "1" && !error && !success && (
+              <div className="w-full mb-4 text-center text-app-black dark:text-white text-xs sm:text-sm font-semibold" role="status">
+                {locale === "ar" ? "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى." : "Your session has expired. Please sign in again."}
+              </div>
+            )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-600 text-xs sm:text-sm font-semibold" role="status">
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold" role="status">
                 {
                   locale === "ar" ?
                     "تم تسجيل الدخول بنجاح!"
@@ -141,42 +147,38 @@ export default function SigninPage() {
             )}
 
             <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
-              <FormField error={errors.email?.message as string}>
+              <FormField label={generalData?.logging_page_settings.email_placeholder || (isArabic ? "البريد الإلكتروني" : "Email")} error={errors.email?.message as string}>
                 <Input
                   type="email"
                   {...register("email", {
-                    required: "Email is required.",
+                    required: isArabic ? "البريد الإلكتروني مطلوب." : "Email is required.",
                     validate: value =>
-                      validateEmail(value) || "Please enter a valid email.",
+                      validateEmail(value) || (isArabic ? "يرجى إدخال بريد إلكتروني صالح." : "Please enter a valid email."),
                   })}
-                  placeholder={generalData?.logging_page_settings.email_placeholder}
                   required
                   className="text-start"
                   autoComplete="username"
                 />
               </FormField>
 
-              <FormField error={errors.password?.message as string}>
+              <FormField label={generalData?.logging_page_settings.password_placeholder || (isArabic ? "كلمة المرور" : "Password")} error={errors.password?.message as string}>
                 <div className="relative w-full">
                   <Input
                     type={showPassword ? "text" : "password"}
                     {...register("password", {
-                      required: "Password is required.",
+                      required: isArabic ? "كلمة المرور مطلوبة." : "Password is required.",
                       validate: value =>
                         validatePassword(value) || PasswordValidationErrorMessage
                     })}
-                    placeholder={generalData?.logging_page_settings.password_placeholder}
                     required
-                    invalid={Boolean(errors.password)}
                     className="pr-12 rtl:pl-12 rtl:pr-4"
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
-                    tabIndex={-1}
                     className="absolute right-4 rtl:left-4 rtl:right-auto top-1/2 -translate-y-1/2 p-1 rounded-full text-app-red hover:bg-app-red/10 transition-colors duration-200"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={isArabic ? (showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور") : showPassword ? "Hide password" : "Show password"}
                   >
                     <EyeIcon open={showPassword} />
                   </button>
@@ -186,7 +188,7 @@ export default function SigninPage() {
               <div className="w-full flex justify-end">
                 <Link
                   href="/auth/forgot-password"
-                  className="text-xs text-app-red hover:underline font-semibold"
+                  className="text-sm text-app-red hover:underline font-semibold"
                 >
                   {generalData?.logging_page_settings.forget_password_label}
                 </Link>

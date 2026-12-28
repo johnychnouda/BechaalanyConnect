@@ -1,5 +1,4 @@
 import api from '../utils/api';
-import { getCategories } from './categories.service';
 
 /**
  * NOTE ON ERROR HANDLING
@@ -41,15 +40,8 @@ export const fetchHomePageData = async (locale: string) => {
 };
 
 export const fetchCategoriesData = async (locale: string) => {
-    try {
-        const { data } = await api.get(`/${locale}/categories`);
-        return data.categories; // Return data.data if it exists, otherwise return data
-    } catch (error) {
-        // The one deliberate fallback: a static category list keeps the storefront
-        // navigable when the API is unreachable. Everything else rethrows.
-        console.warn('Categories API unavailable, using the static fallback list:', error);
-        return getCategories();
-    }
+    const { data } = await api.get(`/${locale}/categories`);
+    return data.categories;
 };
 
 export const fetchSubCategoriesData = async (locale: string, categorySlug: string) => {
@@ -67,15 +59,9 @@ export const searchProducts = async (locale: string, name: string) => {
     return data;
 };
 
-/**
- * `token` is for server-side rendering only: there the axios interceptor has no browser
- * session to read, so the caller passes the customer's token to get their catalog.
- */
-export const fetchProductsData = async (locale: string, categorySlug: string, subcategorySlug: string, token?: string) => {
+export const fetchProductsData = async (locale: string, categorySlug: string, subcategorySlug: string) => {
     try {
-        const { data } = await api.get(`/${locale}/categories/${categorySlug}/${subcategorySlug}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
+        const { data } = await api.get(`/${locale}/categories/${categorySlug}/${subcategorySlug}`);
         return data;
     } catch (error) {
         // Rethrown: a failed fetch must not look like empty data.
@@ -137,10 +123,15 @@ export const saveOrder = async (locale: string, orderData: {
     recipient_user?: string;
     // Extra inputs a supplier declares for the variation, keyed by the input's key.
     recipient_fields?: Record<string, string>;
+    // Makes a repeat of this request return the first order instead of buying again.
+    idempotency_key?: string;
 }) => {
     try {
-        const { data } = await api.post(`/${locale}/save-order`, orderData);
-        return data;
+        // Longer than the default 10 s: giving up early on a request that takes money leaves
+        // the customer not knowing whether they paid.
+        const { data, status } = await api.post(`/${locale}/save-order`, orderData, { timeout: 30000 });
+        // 201 for a new order, 200 when this key had already placed one: nothing was charged now.
+        return { order: data, alreadyPlaced: status === 200 };
     } catch (error) {
         throw error;
     }

@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Modal from '@/components/ui/modal';
 import { Button } from '@/components/ui/primitives/Button';
 import { formatAmount } from '@/utils/money';
+
+/** Longer than a double click, shorter than reading the summary. */
+const ARM_DELAY_MS = 600;
 
 interface ConfirmPurchaseModalProps {
   isOpen: boolean;
@@ -55,6 +58,18 @@ export default function ConfirmPurchaseModal({
   const isArabic = locale === 'ar';
   const resultingBalance = currentBalance - total;
 
+  // "Confirm purchase" can open right under the pointer that opened this step ("Buy another"),
+  // so the second click of a double click would buy unread.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => setArmed(true), ARM_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setArmed(false);
+    };
+  }, [isOpen]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -95,7 +110,7 @@ export default function ConfirmPurchaseModal({
       </div>
 
       {recipientLines.length > 0 && (
-        <p className="w-full text-xs text-neutral-400 dark:text-gray-400 mt-3 text-center">
+        <p className="w-full text-xs text-gray-600 dark:text-gray-400 mt-3 text-center">
           {isArabic
             ? 'يرجى التأكد من صحة المستلم أعلاه — لا يمكن التراجع عن الطلب بعد الإرسال.'
             : "Double-check the recipient above — this can't be undone once submitted."}
@@ -103,7 +118,7 @@ export default function ConfirmPurchaseModal({
       )}
 
       <div className="w-full flex flex-col gap-2 mt-4">
-        <Button type="button" onClick={onConfirm} loading={loading} fullWidth size="lg">
+        <Button type="button" onClick={() => armed && onConfirm()} aria-disabled={!armed || undefined} loading={loading} fullWidth size="lg">
           {isArabic ? 'تأكيد وشراء' : 'Confirm purchase'}
         </Button>
         <Button type="button" variant="ghost" onClick={onClose} disabled={loading} fullWidth>
@@ -117,7 +132,7 @@ export default function ConfirmPurchaseModal({
 function Row({ label, value, bold, emphasize, ltr }: { label: string; value: string; bold?: boolean; emphasize?: boolean; ltr?: boolean }) {
   return (
     <div className="flex justify-between items-baseline gap-3">
-      <span className="text-neutral-400 dark:text-gray-400">{label}</span>
+      <span className="text-gray-600 dark:text-gray-400">{label}</span>
       <span
         className={
           emphasize
@@ -127,7 +142,7 @@ function Row({ label, value, bold, emphasize, ltr }: { label: string; value: str
             : 'text-app-black dark:text-white text-end break-all'
         }
       >
-        {ltr ? <bdi dir="ltr">{value}</bdi> : value}
+        <bdi dir={ltr ? 'ltr' : 'auto'}>{value}</bdi>
       </span>
     </div>
   );

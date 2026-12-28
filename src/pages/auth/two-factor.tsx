@@ -96,7 +96,7 @@ export default function TwoFactorPage() {
             />
 
             {error && (
-              <p role="alert" className="text-sm text-red-600 text-center">
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400 text-center">
                 {error}
               </p>
             )}

@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
+import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { orderStatusLabel } from '@/utils/order-status';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
 import { formatDate } from '@/utils/date';
 import { formatAmount } from '@/utils/money';
@@ -36,6 +38,10 @@ export default function ReceiptPreviewModal({
     }
   }, [order]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(panelRef, isOpen && Boolean(order), onClose);
+
   if (!isOpen || !order) return null;
 
   // Calculate unit price from total price and quantity
@@ -44,19 +50,26 @@ export default function ReceiptPreviewModal({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+          <h2 id={titleId} className="text-xl font-semibold text-gray-900 dark:text-white">
             {
               locale === 'ar' ? 'معاينة الفاتورة' : 'Receipt Preview'
             }
           </h2>
           <button
+            type="button"
+            aria-label={locale === 'ar' ? 'إغلاق' : 'Close'}
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+            className="text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>
           </button>
@@ -66,9 +79,9 @@ export default function ReceiptPreviewModal({
         <div className="p-6">
           {/* Company Header */}
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-app-red mb-2">
+            <p className="text-2xl font-bold text-app-red mb-2">
               Bechaalany Connect
-            </h1>
+            </p>
             <p className="text-gray-600 dark:text-gray-400 text-sm">
               {
                 locale === 'ar' ? 'فاتورة الطلب' : 'Order Receipt'
@@ -81,16 +94,16 @@ export default function ReceiptPreviewModal({
             <div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{ locale === 'ar' ? 'تفاصيل الفاتورة' : 'Receipt Details' }</h3>
               <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                <p>{ locale === 'ar' ? 'رقم الطلب' : 'Order ID' }: #{order.id}</p>
-                <p>{ locale === 'ar' ? 'التاريخ' : 'Date' }: {formatDate(order.date)}</p>
-                <p>{ locale === 'ar' ? 'الحالة' : 'Status' }: {order.status.charAt(0).toUpperCase() + order.status.slice(1)}</p>
+                <p>{ locale === 'ar' ? 'رقم الطلب' : 'Order ID' }: <bdi>#{order.id}</bdi></p>
+                <p>{ locale === 'ar' ? 'التاريخ' : 'Date' }: <bdi>{formatDate(order.date)}</bdi></p>
+                <p>{ locale === 'ar' ? 'الحالة' : 'Status' }: {orderStatusLabel(order, locale)}</p>
               </div>
             </div>
             <div>
               <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{ locale === 'ar' ? 'معلومات المنتج' : 'Product Information' }</h3>
               <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
-                <p>{ locale === 'ar' ? 'المنتج' : 'Product' }: {order.title.split(' | ')[0]}</p>
-                <p>{ locale === 'ar' ? 'التغيير' : 'Variation' }: {order.title.split(' | ')[1] || 'Standard'}</p>
+                <p>{ locale === 'ar' ? 'المنتج' : 'Product' }: <bdi>{order.title.split(' | ')[0]}</bdi></p>
+                <p>{ locale === 'ar' ? 'النوع' : 'Variation' }: <bdi>{order.title.split(' | ')[1] || (locale === 'ar' ? 'قياسي' : 'Standard')}</bdi></p>
                 <p>{ locale === 'ar' ? 'الكمية' : 'Quantity' }: {order.quantity}</p>
               </div>
             </div>
@@ -104,7 +117,7 @@ export default function ReceiptPreviewModal({
                   sub-cent and would read $0.00 — leave the row out. */}
               {unitPrice >= 0.01 && (
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-gray-600 dark:text-gray-400">{ locale === 'ar' ? 'السعر الوحدة' : 'Unit Price' }:</span>
+                  <span className="text-gray-600 dark:text-gray-400">{ locale === 'ar' ? 'سعر الوحدة' : 'Unit Price' }:</span>
                   <span className="font-medium">${formatAmount(unitPrice)}</span>
                 </div>
               )}
@@ -177,8 +190,8 @@ export default function ReceiptPreviewModal({
           )}
 
           {/* Footer */}
-          <div className="text-center text-sm text-gray-500 dark:text-gray-400 mb-6">
-            <p>{ locale === 'ar' ? 'شكرا لك على عمليتك الشراء!' : 'Thank you for your purchase!' }</p>
+          <div className="text-center text-sm text-gray-600 dark:text-gray-400 mb-6">
+            <p>{ locale === 'ar' ? 'شكراً لشرائكم!' : 'Thank you for your purchase!' }</p>
             <p>{ locale === 'ar' ? 'للدعم، يرجى الاتصال بفريق خدمة العملاء.' : 'For support, contact our customer service team.' }</p>
           </div>
         </div>
@@ -194,7 +207,7 @@ export default function ReceiptPreviewModal({
           <button
             onClick={onDownload}
             disabled={isDownloading}
-            className="flex-1 px-4 py-2 bg-app-red text-white rounded-lg hover:bg-[#d32f2f] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+            className="flex-1 px-4 py-2 bg-app-red text-white rounded-lg hover:bg-app-red-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
           >
             {isDownloading ? (
               <>

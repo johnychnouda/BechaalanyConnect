@@ -35,19 +35,20 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
       closeLabel={isArabic ? 'إغلاق' : 'Close'}
     >
       <p className="text-center text-app-black dark:text-white text-base mb-6">{ isArabic ? 'لقد أرسلنا رمز التحقق إلى بريدك الإلكتروني يرجى التحقق من صندوق الوارد وإدخال الرمز أدناه' : "We've sent a verification code to your email please check your inbox and enter the code below"}</p>
-      {error && <div className="w-full mb-2 text-center text-red-600 text-sm font-semibold" role="alert">{error}</div>}
-      {success && <div className="w-full mb-2 text-center text-green-600 text-sm font-semibold" role="status">{success}</div>}
+      {error && <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-sm font-semibold" role="alert">{error}</div>}
+      {success && <div className="w-full mb-2 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">{success}</div>}
       <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
         <Input
           type="text"
           {...register("code", { required: isArabic ? 'رمز التحقق مطلوب' : 'Verification code is required' })}
-          placeholder="Verification Code"
+          placeholder={isArabic ? 'رمز التحقق' : 'Verification Code'}
+          aria-label={isArabic ? 'رمز التحقق' : 'Verification Code'}
           invalid={Boolean(errors.code)}
           className="text-center"
           aria-describedby={errors.code ? "verify-code-error" : undefined}
         />
         {errors.code && (
-          <span id="verify-code-error" role="alert" className="text-xs text-red-600 text-center">{errors.code.message}</span>
+          <span id="verify-code-error" role="alert" className="text-xs text-red-600 dark:text-red-400 text-center">{errors.code.message}</span>
         )}
         <Button type="submit" disabled={loading} loading={loading} fullWidth size="lg">
           {isArabic ? 'تحقق' : 'VERIFY'}

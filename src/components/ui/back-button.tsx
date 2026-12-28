@@ -29,6 +29,7 @@ export default function BackButton({ href, className, label }: Props) {
       type="button"
     >
       <svg
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
         fill="none"
@@ -40,7 +41,7 @@ export default function BackButton({ href, className, label }: Props) {
       >
         <path d="M19 12H5M12 19l-7-7 7-7" />
       </svg>
-      <span className="font-medium text-xs sm:text-sm">{label || "Back"}</span>
+      <span className="font-medium text-xs sm:text-sm">{label || (router.locale === "ar" ? "رجوع" : "Back")}</span>
     </button>
   );
 } 

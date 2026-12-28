@@ -5,9 +5,11 @@ interface CustomDropdownProps {
   value: string;
   onChange: (val: string) => void;
   placeholder: string;
+  /** Names the control; the placeholder disappears once a value is chosen. */
+  label?: string;
 }
 
-const CustomDropdown: React.FC<CustomDropdownProps> = ({ options, value, onChange, placeholder }) => {
+const CustomDropdown: React.FC<CustomDropdownProps> = ({ options, value, onChange, placeholder, label }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -44,18 +46,19 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({ options, value, onChang
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={`${label ?? placeholder}${value ? `: ${value}` : ""}`}
         className="w-full flex justify-between items-center border border-app-red rounded-full px-4 py-2 bg-transparent text-app-black dark:text-white"
         onClick={() => setOpen((o) => !o)}
       >
         <span className={value ? "text-app-red" : "text-app-black dark:text-white"}>
           {value || placeholder}
         </span>
-        <svg className="w-5 h-5 text-app-red" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg aria-hidden="true" className="w-5 h-5 text-app-red" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
       {open && (
-        <div role="listbox" className="absolute left-0 right-0 mt-2 bg-white dark:bg-background-dark border border-app-red rounded-[12px] z-10 overflow-hidden">
+        <div role="listbox" aria-label={label ?? placeholder} className="absolute left-0 right-0 mt-2 bg-white dark:bg-background-dark border border-app-red rounded-[12px] z-10 overflow-hidden">
           {options.map((opt) => (
             <button
               key={opt}

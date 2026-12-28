@@ -12,13 +12,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <AccountSidebar menuItems={dashboardSettings?.dashboard_menu_items || null} logoutButton={dashboardSettings?.dashboard_page_settings?.logout_button || null} />
         </aside>
         {/* Main Content */}
-        <main className="flex-1 px-6 py-4 md:py-8 md:px-12 flex flex-col gap-6 md:gap-14">
+        <div className="flex-1 px-6 py-4 md:py-8 md:px-12 flex flex-col gap-6 md:gap-14">
           {/* Mobile/Tablet Nav */}
           <div className="xl:hidden">
             <AccountSidebar menuItems={dashboardSettings?.dashboard_menu_items || null} logoutButton={dashboardSettings?.dashboard_page_settings?.logout_button || null} />
           </div>
           {children}
-        </main>
+        </div>
       </div>
     </div>
   );

@@ -41,7 +41,7 @@ export default function Card({
         <div className={clsx("relative w-full aspect-[4/3]", className)}>
           <ImageWithFallback
             src={image}
-            alt={title}
+            alt=""
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className={clsx("object-cover rounded-lg transition-transform duration-300 ease-in-out group-hover:scale-105", imageClassName)}
@@ -62,7 +62,7 @@ export default function Card({
       {/* Title and Price Container */}
       <div className={clsx("w-full mt-2 px-2 flex items-center gap-2", type === 'product' ? "justify-between" : "justify-center")}>
         <h3 className={clsx("font-bold text-gray-800 dark:text-white flex-shrink min-w-0 text-[clamp(10px,3vw,16px)]", titleClassName)}>
-          {title}
+          <bdi>{title}</bdi>
         </h3>
         {type === 'product' && (
           <span className="font-bold text-app-red flex-shrink-0 text-[clamp(10px,3vw,16px)] ms-1">

@@ -44,10 +44,10 @@ const StyledWrapper = styled.div`
     border-radius: 35px;
     align-items: center;
     justify-content: center;
-    border: solid #E73828 2px;
+    border: solid #d63224 2px;
     outline: none;
     background: transparent;
-    color: #E73828;
+    color: rgb(var(--app-red-text));
     font-size: 18px;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -108,7 +108,7 @@ const StyledWrapper = styled.div`
 
   @keyframes text {
     from {
-      color: #E73828;
+      color: rgb(var(--app-red-text));
     }
     to {
       color: white;

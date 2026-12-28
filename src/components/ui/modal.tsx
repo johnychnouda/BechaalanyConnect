@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import React, { ReactNode, useEffect, useId, useRef } from "react";
+import React, { ReactNode, useId, useRef } from "react";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 interface ModalProps {
   isOpen: boolean;
@@ -13,9 +14,6 @@ interface ModalProps {
   title?: string;
   closeLabel?: string;
 }
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Rewritten in place rather than adding a second modal component — three
@@ -48,63 +46,8 @@ const Modal: React.FC<ModalProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const previouslyFocused = useRef<HTMLElement | null>(null);
 
-  // Open: remember the trigger, move focus into the panel, lock scroll.
-  useEffect(() => {
-    if (!isOpen) return;
-
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
-
-    const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    (firstFocusable ?? panel)?.focus();
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      previouslyFocused.current?.focus?.();
-    };
-  }, [isOpen]);
-
-  // Escape to close + real Tab-cycling focus trap.
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !disableBackdropClose) {
-        onClose();
-        return;
-      }
-
-      if (e.key !== "Tab") return;
-
-      const panel = panelRef.current;
-      if (!panel) return;
-
-      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) => el.offsetParent !== null
-      );
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, disableBackdropClose]);
+  useFocusTrap(panelRef, isOpen, disableBackdropClose ? undefined : onClose);
 
   if (!isOpen) return null;
 

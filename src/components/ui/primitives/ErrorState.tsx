@@ -1,6 +1,7 @@
 import React from "react";
 import clsx from "clsx";
 import { Button } from "./Button";
+import { useLanguage } from "@/hooks/use-language";
 
 /**
  * Consolidates three divergent error treatments (a red toast, an inline
@@ -21,6 +22,7 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({ message, onRetry, retryLabel, className }: ErrorStateProps) {
+  const { isRTL } = useLanguage();
   return (
     <div
       role="alert"
@@ -29,7 +31,7 @@ export function ErrorState({ message, onRetry, retryLabel, className }: ErrorSta
       <p className="text-app-red font-medium">{message}</p>
       {onRetry && (
         <Button onClick={onRetry} size="sm" variant="primary">
-          {retryLabel ?? "Try again"}
+          {retryLabel ?? (isRTL ? "إعادة المحاولة" : "Try again")}
         </Button>
       )}
     </div>

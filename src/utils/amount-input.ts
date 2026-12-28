@@ -1,4 +1,5 @@
 import { InputSpec } from '@/utils/recipient-inputs';
+import { foldDigits } from '@/utils/lebanese-phone';
 
 /**
  * "Type any amount" products (Alfa / touch credit). Mirrors the backend's AmountPricing: an
@@ -26,6 +27,18 @@ export function toCents(raw: string): number | null {
   const match = /^(\d{1,5})(?:\.(\d{1,2})?)?$/.exec(text);
 
   return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
+}
+
+/**
+ * A typed dollar amount as a number: "10.5", "10,5", "١٠٫٥" → 10.5. A comma before exactly three
+ * digits separates thousands ("1,000", "1,000.50"), any other comma is a decimal point. null when
+ * it is not a positive amount with at most two decimals, so nothing is ever guessed or rounded.
+ */
+export function parseDollars(raw: string): number | null {
+  const text = foldDigits(raw).replace(/[$\s]/g, '').replace(/٫/g, '.').replace(/٬/g, ',');
+  const plain = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text) ? text.replace(/,/g, '') : text.replace(',', '.');
+
+  return /^\d+(\.\d{0,2})?$/.test(plain) && Number(plain) > 0 ? Number(plain) : null;
 }
 
 /** 550 → "5.5" */

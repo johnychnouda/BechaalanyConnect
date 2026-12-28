@@ -4,8 +4,8 @@ import {
   PRODUCT_TYPE_SOCIAL,
   PRODUCT_TYPE_USER_ID,
 } from '@/constants/productTypes';
-import { parseLebanesePhone } from '@/utils/lebanese-phone';
-import { AmountRange, isValidAmount } from '@/utils/amount-input';
+import { foldDigits, parseLebanesePhone } from '@/utils/lebanese-phone';
+import { AmountRange, fromCents, isValidAmount, toCents } from '@/utils/amount-input';
 
 /**
  * What checkout asks the customer for. Mirrors the backend's RecipientInputs: the inputs a
@@ -49,7 +49,7 @@ const DEFAULT_CC = '961';
 
 /** "+9613123456" from what the customer typed, or null when it is not a phone number. */
 export function toE164(raw: string, defaultCc: string = DEFAULT_CC): string | null {
-  const text = raw.trim();
+  const text = foldDigits(raw.trim());
   let digits = text.replace(/\D+/g, '');
   const international = text.startsWith('+') || text.startsWith('00');
 
@@ -60,6 +60,9 @@ export function toE164(raw: string, defaultCc: string = DEFAULT_CC): string | nu
     if (digits.startsWith('0')) digits = defaultCc + digits.replace(/^0+/, '');
     else if (digits.length <= 8) digits = defaultCc + digits;
   }
+
+  // "+961 03 …": the 0 is only dialled inside Lebanon. Other countries can need theirs.
+  digits = digits.replace(/^9610+/, '961');
 
   return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
@@ -86,6 +89,46 @@ export function validateInput(spec: InputSpec, rawValue: string): InputProblem {
     default:
       return value.length <= 255 ? null : 'invalid';
   }
+}
+
+/** What was typed in the one form the server stores it in, or as typed when it cannot be read. */
+function canonicalInput(kind: InputKind, rawValue: string): string {
+  const value = rawValue.trim();
+
+  switch (kind) {
+    case 'phone':
+      return parseLebanesePhone(value)?.national ?? value;
+    case 'whatsapp':
+      return toE164(value) ?? value;
+    case 'amount': {
+      const cents = toCents(value);
+      return cents === null ? value : fromCents(cents);
+    }
+    case 'user_id':
+      return foldDigits(value);
+    default:
+      return value;
+  }
+}
+
+/**
+ * Who is buying exactly what: what the order key is tied to (utils/order-key.ts). "+961 71 123
+ * 456" and "71123456" are one recipient to the server, so they are one purchase here, and only
+ * what checkout asks for counts, not a value left from another option.
+ */
+export function purchaseIdentity(purchase: {
+  customerId: string;
+  variationId: number;
+  quantity: number;
+  specs: InputSpec[];
+  valueOf: (key: string) => string;
+}) {
+  return {
+    customer: purchase.customerId,
+    variation: purchase.variationId,
+    quantity: purchase.quantity,
+    inputs: purchase.specs.map((spec) => [spec.key, canonicalInput(spec.kind, purchase.valueOf(spec.key))]),
+  };
 }
 
 export interface InputText {

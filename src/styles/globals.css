@@ -20,6 +20,17 @@
   --color-background-dark: #2a2a2a;
   --color-app-black: #070707;
   --color-app-white: #ffffff;
+  --app-red-text: 191 40 27; /* #bf281b: 4.5:1 or more on white, on pale red and on the grey cards */
+}
+
+.dark {
+  --app-red-text: 255 150 138; /* #ff968a, for the dark backgrounds */
+}
+
+/* White surfaces that stay white in dark mode keep the dark red. */
+.dark .bg-white:not([class*='dark:bg-']),
+.dark .hover\:bg-white:hover {
+  --app-red-text: 191 40 27;
 }
 
 /* Base styles.
@@ -74,7 +85,7 @@ body,
  * targets :focus-visible on every element, not just ones that ask for it.
  */
 :focus-visible {
-  outline: 2px solid #e73828;
+  outline: 2px solid #d63224;
   outline-offset: 2px;
 }
 

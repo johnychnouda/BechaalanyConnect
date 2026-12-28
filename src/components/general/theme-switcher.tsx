@@ -1,5 +1,6 @@
 import React from 'react';
 import { SunIcon, MoonIcon } from '@heroicons/react/24/outline';
+import { useLanguage } from '@/hooks/use-language';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
 /**
@@ -16,6 +17,7 @@ import { useAppTheme } from '@/hooks/use-app-theme';
  * sizing and the header's other icon controls.
  */
 const ThemeSwitcher = () => {
+  const { isRTL } = useLanguage();
   const { theme, setTheme } = useAppTheme();
   const isDark = theme === 'dark';
 
@@ -26,7 +28,7 @@ const ThemeSwitcher = () => {
       type="button"
       role="switch"
       aria-checked={isDark}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={isRTL ? 'الوضع الداكن' : 'Dark mode'}
       onClick={toggleTheme}
       className="flex items-center justify-center p-1.5 rounded-full text-app-red hover:bg-app-red/10 transition-colors"
     >
