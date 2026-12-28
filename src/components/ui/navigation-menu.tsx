@@ -1,61 +1,44 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import React from "react";
-import { usePathname } from "next/navigation";
-import { clsx } from "clsx";
 import Link from "next/link";
-import { useGlobalContext } from "@/context/GlobalContext";
 import Image from "next/image";
+import { clsx } from "clsx";
+import { useRouter } from "next/router";
+import { useGlobalContext } from "@/context/GlobalContext";
+import { calmTitle } from "@/utils/calm-title";
 
-type Props = {
-  className?: string;
-  isMobile?: boolean;
-  setIsMobileMenuOpen?: (open: boolean) => void;
-};
-
-
-export default function NavigationMenu({ className, isMobile, setIsMobileMenuOpen }: Props) {
-  const pathname = usePathname();
+/** The CMS menu: words in the desktop bar, and rows with their icon in the phone menu. */
+export default function NavigationMenu({ isMobile = false, onNavigate }: { isMobile?: boolean; onNavigate?: () => void }) {
   const { generalData } = useGlobalContext();
+  const { asPath, locale } = useRouter();
+  const path = asPath.split(/[?#]/)[0];
 
   return (
-    <div
-      className={clsx(
-        "flex items-center gap-6 lg:gap-4 flex-nowrap",
-        className
-      )}
-      style={{ minWidth: 0 }}
-      onClick={() => setIsMobileMenuOpen?.(false)}
-    >
-      {generalData?.menu_items.map((item, index) => (
-        <Link
-          key={index}
-          href={item.slug.startsWith('/') ? item.slug : `/${item.slug}`}
-          className={clsx(
-            isMobile && "min-h-[44px]",
-            "cursor-pointer font-semibold hover:text-app-red flex items-center gap-0.5 sm:gap-1.5 whitespace-nowrap",
-            pathname === item.slug && "text-app-red",
-          )}
-        >
-          <div className={clsx(
-            "flex items-center justify-center me-2 md:me-0",
-            isMobile ? "w-5 h-5" : "w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6"
-          )}>
-            <Image
-              src={item.full_path.icon}
-              alt=""
-              width={20}
-              height={20}
-              unoptimized
-              style={{ width: "100%", height: "auto" }} // or height: "100%", width: "auto"
-              className="object-contain"
-            />
-          </div>
-          <p className={clsx(
-            "font-semibold",
-            isMobile ? "text-[14px] sm:text-base" : "text-[14px] sm:text-[16px] 2xl:text-[18px]"
-          )}>{item.title}</p>
-        </Link>
-      ))}
-    </div>
+    <nav aria-label={locale === "ar" ? "القائمة الرئيسية" : "Main menu"} className="min-w-0">
+      <ul className={isMobile ? "flex flex-col" : "flex items-center gap-1"}>
+        {generalData?.menu_items.map((item) => {
+          const href = item.slug.startsWith("/") ? item.slug : `/${item.slug}`;
+          const isCurrent = path === href || path.startsWith(`${href}/`);
+          return (
+            <li key={item.slug}>
+              <Link
+                href={href}
+                onClick={onNavigate}
+                aria-current={path === href ? "page" : isCurrent ? "true" : undefined}
+                className={clsx(
+                  "press flex min-h-[44px] items-center whitespace-nowrap px-3 font-semibold hover:bg-gray-100 dark:hover:bg-white/10",
+                  isMobile ? "gap-3 rounded-lg" : "rounded-full text-[15px]",
+                  isCurrent ? "text-app-red" : "text-app-black dark:text-white"
+                )}
+              >
+                {isMobile && (
+                  <Image src={item.full_path.icon} alt="" width={20} height={20} unoptimized className="h-5 w-5 object-contain brightness-0 dark:invert" />
+                )}
+                {/* calmTitle keeps US as a country; "About us" is not one. */}
+                {calmTitle(item.title).replace(/ US$/, " us")}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
-} 
+}

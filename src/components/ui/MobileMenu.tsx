@@ -1,20 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { ArrowRightOnRectangleIcon, BellIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import NavigationMenu from "./navigation-menu";
-import ButtonLink from "./button-link";
+import Balance from "./balance";
+import { UnreadBadge } from "./notification";
 import { Button } from "./primitives";
 import LanguageThemeSwitcher from "../general/language-theme-switcher";
 import ThemeSwitcher from "../general/theme-switcher";
-import Notification from "./notification";
-import BlurredPrice from "./BlurredPrice";
-import ProfileIcon from "@/assets/icons/profile.icon";
-import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/outline";
+import { useAccountLinks } from "@/hooks/use-account-links";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useSwipeToClose } from "@/hooks/use-swipe-to-close";
 import { useAuth } from "@/context/AuthContext";
-import { useRouter } from "next/router";
-import { SearchIcon } from "@/assets/icons/search.icon";
-import { useCreditsBalance } from "@/store/credits.store";
 import { GeneralDataType } from "@/types/globalData.type";
+
+const ROW = "press flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-start font-semibold text-app-black hover:bg-gray-100 dark:text-white dark:hover:bg-white/10";
 
 interface MobileMenuProps {
     isMobileMenuOpen: boolean;
@@ -22,7 +22,7 @@ interface MobileMenuProps {
     isRTL: boolean;
     generalData: GeneralDataType | null;
     isAuthenticated: boolean;
-    user: { credits_balance?: number } | null;
+    user: object | null;
     count: number;
 }
 
@@ -38,8 +38,8 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
 
     const { logout, isApproved } = useAuth();
     const router = useRouter();
-    const creditsBalance = useCreditsBalance();
-    const [mobileSearch, setMobileSearch] = useState("");
+    const accountLinks = useAccountLinks();
+    const t = (en: string, ar: string) => (isRTL ? ar : en);
     const panelRef = useRef<HTMLDivElement>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
     const close = useCallback(() => setIsMobileMenuOpen(false), [setIsMobileMenuOpen]);
@@ -54,16 +54,6 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
         wide.addEventListener("change", close);
         return () => wide.removeEventListener("change", close);
     }, [close]);
-
-    // Handle search submit
-    const handleMobileSearch = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (mobileSearch.trim().length >= 2) {
-            setIsMobileMenuOpen(false);
-            router.push(`/search?name=${encodeURIComponent(mobileSearch.trim())}`);
-            setMobileSearch("");
-        }
-    };
 
     return (
         <>
@@ -93,7 +83,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                 data-mobile-menu
                 role="dialog"
                 aria-modal="true"
-                aria-label={isRTL ? "القائمة" : "Menu"}
+                aria-label={t("Menu", "القائمة")}
                 {...(isMobileMenuOpen ? {} : { inert: "" as unknown as boolean })}
                 className={`${isMobileMenuOpen ? 'shadow-lg' : ''} fixed top-0 z-50 h-full xl:hidden w-4/5 max-w-xs bg-background-light dark:bg-background-dark touch-pan-y transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
           ${isRTL ? "right-0" : "left-0"}
@@ -104,104 +94,59 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                         : "-translate-x-full"
                 }
           flex flex-col p-4 gap-4 overflow-y-auto`}>
-                {/* Close Button */}
-                <button
-                    className="press self-end flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    aria-label={isRTL ? "إغلاق القائمة" : "Close menu"}
-                    type="button"
-                >
-                    <span className="text-2xl">&times;</span>
-                </button>
-                {isAuthenticated && (
-                    <div className="flex items-center justify-center w-full gap-2">
-                        <Notification
-                            count={count}
-                            onClick={() => setIsMobileMenuOpen(false)}
-                        />
-                        {user && <BlurredPrice price={creditsBalance || user.credits_balance || 0} />}
-                        <ButtonLink
-                            onClick={() => {
-                                setIsMobileMenuOpen(false);
-                            }}
-                            href="/account-dashboard"
-                            aria-label={isRTL ? "حسابي" : "My account"}
-                            className="press hover:bg-app-red flex h-11 w-11 items-center justify-center rounded-full group"
-                        >
-                            <ProfileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-app-red group-hover:text-white" />
-                        </ButtonLink>
-                    </div>
-                )
-                }
-                {isApproved && (
-                    <div className="grid grid-cols-2 gap-2">
-                        <Button href="/account-dashboard/add-credits" onClick={close} className="!px-2">
-                            {isRTL ? "إضافة رصيد" : "Add credits"}
-                        </Button>
-                        <Button href="/account-dashboard/my-orders" variant="outline" onClick={close} className="!px-2">
-                            {isRTL ? "طلباتي" : "My orders"}
-                        </Button>
+                <div className="flex items-center justify-between">
+                    <p className="px-3 text-lg font-bold text-app-black dark:text-white">{t("Menu", "القائمة")}</p>
+                    <button type="button" onClick={close} aria-label={t("Close menu", "إغلاق القائمة")} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-app-black hover:bg-gray-100 dark:text-white dark:hover:bg-white/10">
+                        <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+                    </button>
+                </div>
+
+                {isAuthenticated && user && (
+                    <div className="rounded-2xl bg-gray-100 p-4 dark:bg-white/10">
+                        <p className="text-sm text-gray-700 dark:text-gray-200">{t("Your balance", "رصيدك")}</p>
+                        <Balance large />
+                        {isApproved && (
+                            <Button href="/account-dashboard/add-credits" onClick={close} className="mt-2 w-full">
+                                {t("Add credits", "إضافة رصيد")}
+                            </Button>
+                        )}
                     </div>
                 )}
 
-                {/* Search */}
-                <form className="flex items-center justify-center w-full" onSubmit={handleMobileSearch}>
-                    <input
-                        type="text"
-                        className="w-full min-w-0 min-h-[44px] px-3 border border-gray-300 dark:border-gray-600 rounded bg-transparent text-app-black dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-app-red text-base"
-                        placeholder={`${router.locale === 'ar' ? 'ابحث عن منتجات...' : 'Search products...'}`}
-                        aria-label={isRTL ? "ابحث عن منتجات" : "Search products"}
-                        value={mobileSearch}
-                        onChange={e => setMobileSearch(e.target.value)}
-                    />
-                    <button
-                        type="submit"
-                        className="press ms-2 flex h-11 w-11 shrink-0 items-center justify-center bg-app-red text-white rounded hover:bg-app-red/90 text-xs"
-                        aria-label={isRTL ? "بحث" : "Search"}
-                    >
-                        <SearchIcon className="w-4 h-4 text-white" />
-                    </button>
-                </form>
+                <NavigationMenu isMobile onNavigate={close} />
 
-                {/* Navigation Menu */}
-                <NavigationMenu isMobile={true} setIsMobileMenuOpen={setIsMobileMenuOpen} className="flex-col gap-2" />
-                {
-                    !isAuthenticated ? (
-                        <div className="flex flex-col gap-2 mt-4">
-                            <ButtonLink
-                                href="/auth/signup"
-                                className="press flex items-center justify-center w-full text-white text-center bg-app-red min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red hover:bg-white hover:text-app-red whitespace-nowrap"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                {generalData?.settings.create_account_button}
-                            </ButtonLink>
-                            <ButtonLink
-                                href="/auth/signin"
-                                className="press flex items-center justify-center w-full text-app-red text-center bg-white min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red hover:bg-app-red hover:text-white whitespace-nowrap"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                {generalData?.settings.login_button}
-                            </ButtonLink>
-                        </div>
-                    )
-                        :
-                        (
-                            <div className="flex flex-col gap-2 mt-4">
-                                <div className=" pt-4 border-t border-app-black/20 w-full   flex flex-col items-center">
-                                    <button
-                                        type="button"
-                                        onClick={() => { logout(); router.push(router.locale === "ar" ? "/ar" : "/"); }}
-                                        className="press group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 min-h-[44px] hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
-                                    >
-                                        <ArrowRightOnRectangleIcon className="w-4 h-4" aria-hidden="true" />
-                                        <span>{generalData?.settings.logout_button}</span>
-                                    </button>
-                                </div>
-                            </div>
-                        )
-                }
+                {isAuthenticated ? (
+                    <ul aria-label={t("My account", "حسابي")} className="border-t border-gray-200 pt-3 dark:border-gray-700">
+                        {accountLinks.map(({ href, label, Icon }) => (
+                            <li key={href}>
+                                <Link href={href} onClick={close} className={ROW}>
+                                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                    {label}
+                                </Link>
+                            </li>
+                        ))}
+                        <li>
+                            <Link href="/account-dashboard/notifications" onClick={close} className={ROW}>
+                                <BellIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                                {t("Notifications", "الإشعارات")}
+                                {count > 0 && <UnreadBadge count={count} className="ms-auto" />}
+                            </Link>
+                        </li>
+                        <li>
+                            <button type="button" onClick={() => { logout(); router.push(router.locale === "ar" ? "/ar" : "/"); }} className={ROW}>
+                                <ArrowRightOnRectangleIcon className="h-5 w-5 shrink-0 rtl:rotate-y-180" aria-hidden="true" />
+                                {generalData?.settings.logout_button || t("Log out", "تسجيل الخروج")}
+                            </button>
+                        </li>
+                    </ul>
+                ) : (
+                    <div className="flex flex-col gap-2">
+                        <Button href="/auth/signup" onClick={close}>{generalData?.settings.create_account_button || t("Create account", "إنشاء حساب")}</Button>
+                        <Button href="/auth/signin" variant="outline" onClick={close}>{generalData?.settings.login_button || t("Log in", "تسجيل الدخول")}</Button>
+                    </div>
+                )}
 
-                <div className="flex items-center justify-center gap-3 w-full text-center py-2 px-4 font-bold text-xs whitespace-nowrap">
+                <div className="mt-auto flex items-center justify-between border-t border-gray-200 pt-2 dark:border-gray-700">
                     <LanguageThemeSwitcher isMobileMenu={true} setIsMobileMenuOpen={setIsMobileMenuOpen} />
                     <ThemeSwitcher />
                 </div>

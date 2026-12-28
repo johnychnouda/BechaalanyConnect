@@ -1,4 +1,3 @@
-import AccountRow from "@/components/home-page/account-row";
 import CategoryTiles from "@/components/home-page/category-tiles";
 import HomeHero from "@/components/home-page/home-hero";
 import PayAndHelp from "@/components/home-page/pay-and-help";
@@ -56,7 +55,6 @@ function HomeContent() {
       <SeoHead seo={homepageData?.seo} />
       <HomeHero banners={homepageData.bannerSwiper ?? []} products={featuredProducts} popularCount={POPULAR_COUNT} />
       <div className="mx-auto flex max-w-[1440px] flex-col gap-12 px-[24px] pt-8 md:px-12 md:pt-10 lg:gap-16">
-        <AccountRow />
         {categories.length > 0 && (
           <section className="flex flex-col gap-4">
             <SectionHeading title={homepageSettings?.categories_section_title} href="/categories" />

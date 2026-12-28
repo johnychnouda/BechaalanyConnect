@@ -30,7 +30,7 @@ export default function HeaderLogo() {
     <ButtonLink
       href="/"
       aria-label={label}
-      className={`${styles.link} w-[100px] sm:w-[150px] xl:w-[200px] min-w-[64px] rounded-lg`}
+      className={`${styles.link} w-[100px] sm:w-[150px] xl:w-[160px] min-w-[64px] rounded-lg`}
     >
       <span className={styles.lift}>
         <span className={styles.glow} aria-hidden="true" />
