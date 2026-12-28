@@ -1,29 +1,20 @@
 import React from 'react';
 import type { GetServerSideProps } from 'next';
-import BackButton from '@/components/ui/back-button';
 import Breadcrumb from '@/components/ui/breadcrumb';
-import Card from '@/components/ui/card';
 import { useGlobalContext } from '@/context/GlobalContext';
 import { useRouter } from 'next/router';
 import { fetchCategoriesData } from '@/services/api.service';
 import { Category } from '@/types/category.type';
-import CardSkeleton from '@/components/ui/card-skeleton';
+import CategoryTiles from '@/components/home-page/category-tiles';
+import ProductSearch from '@/components/ui/product-search';
+import { Skeleton } from '@/components/ui/primitives/Skeleton';
 import { useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
 import { loadCatalog } from '@/lib/server-catalog';
 import { toMessage } from '@/utils/error-message';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 
-const CategoryCard: React.FC<{ category: Category }> = ({ category }) => {
-  return (
-    <Card
-      id={category.id.toString()}
-      title={category.title}
-      image={category.full_path.image}
-      type="category"
-      href={`/categories/${category.slug}`} />
-  );
-};
+const COLUMNS = 'sm:fit-cols-3 lg:fit-cols-4 xl:fit-cols-5';
 
 const CategoriesPage = ({ ssr }: CatalogProps<Category[]>) => {
   const { generalData } = useGlobalContext();
@@ -43,19 +34,15 @@ const CategoriesPage = ({ ssr }: CatalogProps<Category[]>) => {
   ];
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
       <Breadcrumb items={breadcrumbItems} />
-      <BackButton href="/" className="mb-4" label={generalData?.settings.back_button_label} />
+      <h1 className="break-words text-[min(1.625rem,10vw)] sm:text-[2rem] font-bold leading-tight text-app-black dark:text-white">{label}</h1>
+      <ProductSearch className="mb-8 mt-4 border border-gray-500 dark:border-transparent" />
 
-
-      {/* Page Title */}
-      <h1 className="text-2xl font-bold mb-6 dark:text-app-red">{label}</h1>
-
-      {/* Categories Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 py-8">
-          {[...Array(4)].map((_, i) => (
-            <CardSkeleton key={i} />
+        <div className={`grid fit-cols-2 gap-3 ${COLUMNS}`}>
+          {[...Array(10)].map((_, i) => (
+            <Skeleton key={i} className="h-[74px] sm:h-[116px]" rounded="rounded-xl" />
           ))}
         </div>
       ) : error ? (
@@ -72,11 +59,7 @@ const CategoriesPage = ({ ssr }: CatalogProps<Category[]>) => {
           }}
         />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {categories.map((category: Category) => (
-            <CategoryCard key={category.id} category={category} />
-          ))}
-        </div>
+        <CategoryTiles categories={categories} className={COLUMNS} />
       )}
     </div>
   );

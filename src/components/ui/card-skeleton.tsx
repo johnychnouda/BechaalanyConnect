@@ -10,10 +10,10 @@ import { Skeleton } from './primitives/Skeleton'
 const CardSkeleton = () => {
     return (
         <div className="flex flex-col items-center">
-            <div className="w-full relative aspect-[4/3] rounded-lg overflow-hidden">
+            <div className="w-full relative aspect-[16/10] rounded-lg overflow-hidden">
                 <Skeleton className="absolute inset-0" rounded="rounded-lg" />
             </div>
-            <div className="w-full mt-2 px-2 flex items-center justify-center">
+            <div className="w-full mt-2 px-1">
                 <Skeleton className="h-4 w-3/4" />
             </div>
         </div>

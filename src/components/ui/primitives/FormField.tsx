@@ -1,5 +1,6 @@
 import React, { Children, useId, isValidElement, cloneElement } from "react";
 import clsx from "clsx";
+import { FieldError } from "./FieldError";
 
 /**
  * Label + hint + error chrome around a single form control, with the
@@ -70,9 +71,7 @@ export function FormField({ label, hint, error, required, className, children }:
       )}
       {control}
       {error ? (
-        <p id={`${generatedId}-error`} role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
-          {error}
-        </p>
+        <FieldError id={`${generatedId}-error`}>{error}</FieldError>
       ) : hint ? (
         <p id={`${generatedId}-hint`} className="text-xs text-gray-600 dark:text-gray-400">
           {hint}

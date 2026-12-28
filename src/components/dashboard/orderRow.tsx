@@ -142,7 +142,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                 {/* Export PDF Button */}
                 <button
                   onClick={handlePreview}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+                  className="press flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg shadow-sm hover:shadow-md"
                   type="button"
                   aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
                   title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
@@ -171,7 +171,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
           {/* Export PDF Button */}
           <button
             onClick={handlePreview}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+            className="press flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg shadow-sm hover:shadow-md"
             type="button"
             aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
             title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}

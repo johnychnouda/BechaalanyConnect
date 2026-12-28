@@ -1,4 +1,5 @@
 import React from 'react';
+import { calmTitle } from '@/utils/calm-title';
 import FromPrice, { FromPriceFields } from '@/components/ui/from-price';
 
 export interface SearchProduct extends FromPriceFields {
@@ -12,7 +13,8 @@ export interface SearchProduct extends FromPriceFields {
 /** Name, where it lives and what it costs. Shared with the header's search window. */
 export default function SearchResultText({ product }: { product: SearchProduct }) {
   const place = [product.subcategory?.category?.title, product.subcategory?.title]
-    .filter((title, i, all) => title && all.indexOf(title) === i);
+    .filter((title, i, all) => title && all.indexOf(title) === i)
+    .map((title, i) => (i === 0 ? calmTitle(title) : title));
 
   return (
     <span className="flex min-w-0 flex-col text-start">

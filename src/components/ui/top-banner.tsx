@@ -14,12 +14,12 @@ export default function TopBanner({ children }: PropsWithChildren) {
 
   return (
     <>
-      <section className="flex bg-app-red xl:py-2 px-4 sm:px-4 md:px-8 lg:px-8">
+      <section className="flex bg-app-red xl:py-[5px] px-4 sm:px-4 md:px-8 lg:px-8">
         {/* min-h: the same bar height before and after the site settings arrive. */}
-        <div className="flex items-center w-full min-h-[44px] xl:min-h-[22px]">
+        <div className="flex items-center w-full min-h-[44px] xl:min-h-[28px]">
           {/* Phone number section */}
           {whatsappNumber && <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener noreferrer">
-            <div className="flex rtl:flex-row-reverse items-center gap-1 sm:gap-1.5 md:gap-2 min-h-[44px] xl:min-h-0">
+            <div className="flex rtl:flex-row-reverse items-center gap-1 sm:gap-1.5 md:gap-2 min-h-[44px] xl:min-h-[28px]">
 
               <div className="flex items-center w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px]">
                 <WhatsappWhiteIcon />
@@ -31,15 +31,15 @@ export default function TopBanner({ children }: PropsWithChildren) {
           </a>}
 
           {/* Social icons and language switcher */}
-          <div className="flex rtl:flex-row-reverse items-center xl:gap-2 ms-auto">
+          <div className="flex rtl:flex-row-reverse items-center ms-auto">
             {generalData?.social_links.map((social, index) => (
-              <ButtonLink target="_blank" href={safeUrl(social.url)} key={index} className="hover:opacity-80 transition-opacity flex h-11 w-11 items-center justify-center xl:h-auto xl:w-auto">
+              <ButtonLink target="_blank" href={safeUrl(social.url)} key={index} className="hover:opacity-80 transition-opacity flex h-[44px] w-[44px] items-center justify-center xl:h-[28px] xl:w-[28px]">
                 <div className="flex items-center w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px]">
                   <Image src={social.full_path.icon} alt={social.title} width={20} height={20} />
                 </div>
               </ButtonLink>
             ))}
-            <div className="items-center ms-2 h-[18px] hidden xl:flex">
+            <div className="items-center ms-2 h-[28px] hidden xl:flex">
               <LanguageThemeSwitcher />
             </div>
           </div>

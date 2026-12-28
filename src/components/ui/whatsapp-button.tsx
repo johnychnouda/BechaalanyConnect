@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useRouter } from 'next/router';
 import styles from './whatsapp-button.module.css';
@@ -15,14 +15,37 @@ const FORM_PAGES = [
   '/account-dashboard/account-settings',
   '/account-dashboard/api-keys',
   '/contact-us',
+  // Has the same link under its Buy button.
+  '/categories/[category]/[subcategory]/[productId]',
 ];
-const PRODUCT_PAGE = '/categories/[category]/[subcategory]/[productId]';
 
-/** The floating link to the same WhatsApp chat as the top bar. */
+/** True once the visitor scrolls back up, false again while they scroll down or are at the top. */
+function useScrolledBackUp(): boolean {
+  const [scrolledUp, setScrolledUp] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const now = window.scrollY;
+      // A few pixels are a finger resting on the screen, not a direction.
+      if (now > 80 && Math.abs(now - last) < 8) return;
+      setScrolledUp(now > 80 && now < last);
+      last = now;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return scrolledUp;
+}
+
+/**
+ * The floating link to the same WhatsApp chat as the top bar. On phones it would cover what is
+ * being read, so there it shows only on the way back up (and on keyboard focus).
+ */
 export default function WhatsAppButton() {
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
   const { pathname } = useRouter();
+  const scrolledUp = useScrolledBackUp();
   const whatsappNumber = generalData?.settings?.whatsapp_number?.replace(/\D/g, '');
 
   if (FORM_PAGES.some(page => pathname.startsWith(page))) return null;
@@ -37,9 +60,9 @@ export default function WhatsAppButton() {
       className={clsx(
         // Sticky, not fixed: at the end of the page it stops above the footer instead of
         // covering its links. The negative margin keeps it from taking up any height.
-        'sticky z-30 -mt-12 mb-0 me-4 self-end md:me-8',
-        // Above the product page's Buy bar, which is only there below `lg`.
-        pathname === PRODUCT_PAGE ? 'bottom-32 lg:bottom-6' : 'bottom-6'
+        'sticky bottom-6 z-30 -mt-12 mb-0 me-4 self-end transition-opacity duration-200 md:me-8',
+        !scrolledUp &&
+          'max-lg:pointer-events-none max-lg:opacity-0 max-lg:focus-visible:pointer-events-auto max-lg:focus-visible:opacity-100'
       )}
     >
       <span className={styles.button}>

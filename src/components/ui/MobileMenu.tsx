@@ -9,6 +9,7 @@ import BlurredPrice from "./BlurredPrice";
 import ProfileIcon from "@/assets/icons/profile.icon";
 import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/outline";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useSwipeToClose } from "@/hooks/use-swipe-to-close";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/router";
 import { SearchIcon } from "@/assets/icons/search.icon";
@@ -40,9 +41,11 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
     const creditsBalance = useCreditsBalance();
     const [mobileSearch, setMobileSearch] = useState("");
     const panelRef = useRef<HTMLDivElement>(null);
+    const backdropRef = useRef<HTMLDivElement>(null);
     const close = useCallback(() => setIsMobileMenuOpen(false), [setIsMobileMenuOpen]);
 
     useFocusTrap(panelRef, isMobileMenuOpen, close);
+    useSwipeToClose(panelRef, backdropRef, isMobileMenuOpen, isRTL ? "right" : "left", close);
 
     // The burger is gone from `xl` up, so a menu left open there (rotating a tablet,
     // widening the window) would hold the focus with nothing on screen to explain it.
@@ -74,20 +77,25 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                 intended 0.4 peak, since CSS opacity multiplies against the
                 background's own alpha. */}
             <div
+                ref={backdropRef}
                 className={`xl:hidden fixed inset-0 z-50 bg-black/40 transition-opacity duration-300 ${isMobileMenuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
                 onClick={() => setIsMobileMenuOpen(false)}
             />
-            {/* Sliding Menu */}
+            {/* Sliding Menu. It must stay opaque while closed: hiding it there would hide the
+                slide-out. The shadow goes, since it would show along the screen edge. */}
             {/* `inert` while closed: the drawer stays in the page for its slide-out, and
                 without it Tab walked through every invisible link. */}
+            {/* A new element per side: a language switch moves the closed drawer to the other
+                edge, and the same element would slide across the whole screen to get there. */}
             <div
+                key={isRTL ? "rtl" : "ltr"}
                 ref={panelRef}
                 data-mobile-menu
                 role="dialog"
                 aria-modal="true"
                 aria-label={isRTL ? "القائمة" : "Menu"}
                 {...(isMobileMenuOpen ? {} : { inert: "" as unknown as boolean })}
-                className={`${isMobileMenuOpen ? 'opacity-100' : 'opacity-0'} fixed top-0 z-50 h-full xl:hidden w-4/5 max-w-xs bg-background-light dark:bg-background-dark shadow-lg transition-transform duration-300
+                className={`${isMobileMenuOpen ? 'shadow-lg' : ''} fixed top-0 z-50 h-full xl:hidden w-4/5 max-w-xs bg-background-light dark:bg-background-dark touch-pan-y transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
           ${isRTL ? "right-0" : "left-0"}
           ${isMobileMenuOpen
                     ? "translate-x-0"
@@ -98,7 +106,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
           flex flex-col p-4 gap-4 overflow-y-auto`}>
                 {/* Close Button */}
                 <button
-                    className="self-end flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
+                    className="press self-end flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
                     onClick={() => setIsMobileMenuOpen(false)}
                     aria-label={isRTL ? "إغلاق القائمة" : "Close menu"}
                     type="button"
@@ -118,7 +126,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                             }}
                             href="/account-dashboard"
                             aria-label={isRTL ? "حسابي" : "My account"}
-                            className="transition-all duration-200 hover:bg-app-red flex h-11 w-11 items-center justify-center rounded-full group"
+                            className="press hover:bg-app-red flex h-11 w-11 items-center justify-center rounded-full group"
                         >
                             <ProfileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-app-red group-hover:text-white" />
                         </ButtonLink>
@@ -148,7 +156,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                     />
                     <button
                         type="submit"
-                        className="ms-2 flex h-11 w-11 shrink-0 items-center justify-center bg-app-red text-white rounded hover:bg-app-red/90 text-xs"
+                        className="press ms-2 flex h-11 w-11 shrink-0 items-center justify-center bg-app-red text-white rounded hover:bg-app-red/90 text-xs"
                         aria-label={isRTL ? "بحث" : "Search"}
                     >
                         <SearchIcon className="w-4 h-4 text-white" />
@@ -162,14 +170,14 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                         <div className="flex flex-col gap-2 mt-4">
                             <ButtonLink
                                 href="/auth/signup"
-                                className="flex items-center justify-center w-full text-white text-center bg-app-red min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
+                                className="press flex items-center justify-center w-full text-white text-center bg-app-red min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red hover:bg-white hover:text-app-red whitespace-nowrap"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 {generalData?.settings.create_account_button}
                             </ButtonLink>
                             <ButtonLink
                                 href="/auth/signin"
-                                className="flex items-center justify-center w-full text-app-red text-center bg-white min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red transition-all duration-200 hover:bg-app-red hover:text-white whitespace-nowrap"
+                                className="press flex items-center justify-center w-full text-app-red text-center bg-white min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red hover:bg-app-red hover:text-white whitespace-nowrap"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 {generalData?.settings.login_button}
@@ -183,7 +191,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => { logout(); router.push(router.locale === "ar" ? "/ar" : "/"); }}
-                                        className="group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 min-h-[44px] transition-all duration-200 hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
+                                        className="press group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 min-h-[44px] hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
                                     >
                                         <ArrowRightOnRectangleIcon className="w-4 h-4" aria-hidden="true" />
                                         <span>{generalData?.settings.logout_button}</span>

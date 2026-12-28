@@ -1,6 +1,6 @@
 export type Category = {
   id: number;
-  slug?: string;
+  slug: string;
   title: string;
   full_path: {
     image: string | null;

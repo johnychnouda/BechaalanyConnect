@@ -12,6 +12,7 @@ import TwoFactorCard from "@/components/dashboard/two-factor-card";
 import CustomDropdown from "@/components/ui/custom-dropdown";
 import PasswordInput from "@/components/ui/password-input";
 import { Button, ErrorState, FormField, Input, SkeletonRow } from "@/components/ui/primitives";
+import { fieldTone } from "@/components/ui/primitives/Input";
 
 type ProfileUser = {
   email?: string | null;
@@ -217,7 +218,7 @@ export default function AccountSettings() {
               <FormField label={labels?.phone_number_placeholder}>
                 <div
                   dir="ltr"
-                  className="flex min-h-[44px] items-center gap-2 rounded-full border border-app-red px-4 py-2 text-app-black focus-within:ring-2 focus-within:ring-app-red dark:text-white"
+                  className={`flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-app-black focus-within:ring-2 dark:text-white ${fieldTone()}`}
                 >
                   <span className="select-none">{phonePrefix}</span>
                   <input
@@ -226,7 +227,7 @@ export default function AccountSettings() {
                     autoComplete="tel"
                     value={form.phone}
                     onChange={event => change("phone")(event.target.value)}
-                    className="w-full min-w-0 bg-transparent text-base outline-none"
+                    className="w-full min-w-0 bg-transparent text-base outline-none focus-visible:outline-none"
                   />
                 </div>
               </FormField>

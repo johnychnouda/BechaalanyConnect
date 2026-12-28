@@ -59,7 +59,7 @@ export default function ConfirmPurchaseModal({
   const isArabic = locale === 'ar';
 
   // "Confirm purchase" can open right under the pointer that opened this step ("Buy another"),
-  // so the second click of a double click would buy unread.
+  // so the second click of a double click would buy unread. The button is dimmed until then.
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!isOpen) return;

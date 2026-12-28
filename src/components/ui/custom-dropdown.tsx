@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
+import { FieldError } from "./primitives/FieldError";
+import { fieldTone } from "./primitives/Input";
 
 export interface DropdownOption {
   value: string;
@@ -121,9 +123,9 @@ const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(
           onKeyDown={onKeyDown}
           onBlur={onBlur}
           className={clsx(
-            "flex min-h-[44px] w-full items-center justify-between gap-2 border px-4 py-2 text-start text-base text-app-black dark:text-white focus:outline-none focus:ring-2 focus:ring-app-red",
+            "flex min-h-[44px] w-full items-center justify-between gap-2 border px-4 py-2 text-start text-base text-app-black dark:text-white focus:outline-none focus:ring-2",
             box ? "rounded-lg bg-white dark:bg-[#181818] py-3" : "rounded-full bg-transparent",
-            error ? "border-red-500 dark:border-red-400" : box ? "border-gray-300 dark:border-gray-600" : "border-app-red"
+            fieldTone(Boolean(error))
           )}
         >
           <span id={`${id}-value`} className={clsx("min-w-0 truncate", selectedIndex < 0 && "text-gray-600 dark:text-gray-400")}>
@@ -145,7 +147,7 @@ const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(
           role="listbox"
           aria-labelledby={`${id}-label`}
           hidden={!open}
-          className="absolute inset-x-0 z-20 mt-2 max-h-60 overflow-auto rounded-[12px] border border-app-red bg-white dark:bg-background-dark"
+          className="absolute inset-x-0 z-20 mt-2 max-h-60 overflow-auto rounded-[12px] border border-gray-500 dark:border-gray-400 bg-white dark:bg-background-dark"
         >
           {options.map((option, index) => (
             <li
@@ -169,9 +171,7 @@ const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(
         </ul>
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
-          {error}
-        </p>
+        <FieldError id={`${id}-error`}>{error}</FieldError>
       )}
     </div>
   );

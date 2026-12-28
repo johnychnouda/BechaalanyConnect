@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useId, useRef } from 'react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
+import { usePresence } from '@/hooks/use-presence';
 import { orderStatusLabel } from '@/utils/order-status';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
 import { formatDate } from '@/utils/date';
@@ -42,20 +43,25 @@ export default function ReceiptPreviewModal({
   const titleId = useId();
   useFocusTrap(panelRef, isOpen && Boolean(order), onClose);
 
-  if (!isOpen || !order) return null;
+  const present = usePresence(isOpen);
+
+  if (!present || !order) return null;
 
   // Calculate unit price from total price and quantity
   const totalPrice = parseFloat(order.value.replace('$', ''));
   const unitPrice = totalPrice / order.quantity;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div
+      className="overlay-fade fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+      {...(isOpen ? {} : { "data-closing": "", inert: "" as unknown as boolean })}
+    >
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+        className="overlay-panel bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
           <h2 id={titleId} className="text-xl font-semibold text-gray-900 dark:text-white">
@@ -200,14 +206,14 @@ export default function ReceiptPreviewModal({
         <div className="flex gap-3 p-6 border-t border-gray-200 dark:border-gray-700">
           <button
             onClick={onClose}
-            className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="press flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700"
           >
             { locale === 'ar' ? 'إلغاء' : 'Cancel' }
           </button>
           <button
             onClick={onDownload}
             disabled={isDownloading}
-            className="flex-1 px-4 py-2 bg-app-red text-white rounded-lg hover:bg-app-red-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+            className="press flex-1 px-4 py-2 bg-app-red text-white rounded-lg hover:bg-app-red-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {isDownloading ? (
               <>

@@ -1,11 +1,15 @@
 import type { FromPriceFields } from '@/components/ui/from-price';
 
+/** One banner slide. The homepage shows the texts of the first one only. */
 export type BannerSwiperType = {
+    id: number;
     full_path: {
-        image: string;
+        image: string | null;
+        /** Absent while the API is older than this page. */
+        video?: string | null;
     };
     title: string;
-    subtitle: string;
+    subtitle: string | null;
     description: string | null;
 };
 
@@ -46,11 +50,15 @@ export type ProductType = FromPriceFields & {
     }
 };
 
+/** Absent while the API is older than this page. */
+export type PaymentMethodType = { title: string; image: string | null };
+
 export type HomepageDataType = {
     bannerSwiper: BannerSwiperType[];
     homepageSettings: HomepageSettingsType;
     categories: CategoryType[];
     latest_products: ProductType[];
+    payment_methods?: PaymentMethodType[];
     seo?: {
         title?: string | null;
         description?: string | null;

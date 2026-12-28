@@ -1,14 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
+import { useSession } from 'next-auth/react';
 import BackButton from '@/components/ui/back-button';
 import SafeHtml from '@/components/ui/safe-html';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import PageLayout from '@/components/ui/page-layout';
 import Card from '@/components/ui/card';
+import OptionPicker, { fitsAsButtons } from '@/components/products/option-picker';
+import { calmTitle } from '@/utils/calm-title';
 import ImageWithFallback from '@/components/ui/image-with-fallback';
 import { fetchProductDetails, saveOrder } from '@/services/api.service';
 import { clearOrderKey, orderKeyFor } from '@/utils/order-key';
+import { savePurchaseDraft, takePurchaseDraft, type PurchaseDraft } from '@/utils/purchase-draft';
 import CatalogEmpty from '@/components/ui/catalog-empty';
 import type { FromPriceFields } from '@/components/ui/from-price';
 import { productHref } from '@/utils/product-href';
@@ -32,7 +36,7 @@ import { isApiError } from "@/utils/api";
 import { useCreditsStore } from "@/store/credits.store";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
-import { Input } from "@/components/ui/primitives/Input";
+import { Input, fieldTone } from "@/components/ui/primitives/Input";
 import { LebanesePhoneInput } from "@/components/ui/lebanese-phone-input";
 import { AmountStepper } from "@/components/ui/amount-stepper";
 import { parseLebanesePhone } from "@/utils/lebanese-phone";
@@ -147,6 +151,17 @@ interface ProductData {
 const NO_VARIATIONS: ProductVariation[] = [];
 const NO_PRODUCTS: RelatedProduct[] = [];
 
+// Phones: a small picture beside the name, then the order form. The name moves under the
+// picture when enlarged text leaves it no room, which is why this is not a grid. Wide screens: the name on top,
+// the form on the right, and the description right under the picture (the last row stretches, so
+// a tall form does not push it down).
+const LAYOUT =
+  'flex w-full flex-wrap items-start gap-x-4 gap-y-6 px-4 pb-8 md:px-12 ' +
+  "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:[grid-template-areas:'title_title'_'image_form'_'desc_form']";
+
+const LAYOUT_TITLE = 'max-w-full lg:min-w-0 flex-[1_1_8rem] [grid-area:title]';
+const LAYOUT_IMAGE = 'order-first w-[128px] shrink-0 aspect-[16/10] lg:order-none lg:w-full [grid-area:image]';
+
 /** The quantity a variation starts at: its minimum, or 1 when only one can be bought. */
 const startQuantity = (amount: { maxQty?: number | null; minQty?: number } | null): number =>
   !amount || amount.maxQty === 1 ? 1 : amount.minQty ?? 1;
@@ -156,6 +171,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   const { deductFromBalance } = useCreditOperations();
   const creditsBalance = useCreditsStore((state) => state.balance);
   const { user, isApproved, balanceStatus, refreshUserData } = useAuth();
+  // Not `!user`: that is also true for a moment while a customer's session loads.
+  const isGuest = useSession().status === 'unauthenticated';
   const [showPendingModal, setShowPendingModal] = useState(false);
   const { refreshOrders, generalData } = useGlobalContext();
   const { locale = 'en' } = router;
@@ -222,7 +239,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   // Convert a product variation to the amounts format (localized fields)
   const toAmount = (variation: ProductVariation, index: number): SelectedAmount => ({
       id: variation.id || index,
-      amount: variation.name,
+      // Can be missing in one language.
+      amount: variation.name || product?.name || '',
       // products_variations.price (and product_price_variations.price) are MySQL
       // DECIMAL columns with no ->decimal()/->float() cast on the backend models, so
       // the API serialises them as JSON strings ("5.99"), not numbers, even though
@@ -289,6 +307,33 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     setRecipientFields((prev) => ({ ...prev, [amountKey]: String(amountStart) }));
     setFieldErrors((prev) => ({ ...prev, [amountKey]: undefined }));
   }, [selectedId, amountKey, amountStart]);
+
+  // Back from signing in: what the guest had chosen and typed before pressing Buy. Dropped if
+  // that option is no longer sold, rather than buying another one in its place.
+  const [draft, setDraft] = useState<PurchaseDraft | null>(null);
+  const signedIn = Boolean(user);
+  const productId = product?.id;
+  useEffect(() => {
+    if (!signedIn || productId === undefined) return;
+    const saved = takePurchaseDraft(productId);
+    if (!saved || !productVariations.some((v) => v.id === saved.variationId)) return;
+    setChosenId(saved.variationId);
+    setDraft(saved);
+  }, [signedIn, productId, productVariations]);
+
+  // Must stay below the two effects that reset the quantity and the amount for a newly chosen
+  // option: it runs after them, so what the customer typed is what remains.
+  const typesQuantity = product?.product_type_id === PRODUCT_TYPE_COIN || product?.product_type_id === PRODUCT_TYPE_SOCIAL;
+  useEffect(() => {
+    if (!draft || draft.variationId !== selectedId) return;
+    // A typed count is kept as it was, and the field says what is wrong with it.
+    setQuantity(typesQuantity ? draft.quantity : Math.min(selectedMaxQty ?? Infinity, Math.max(selectedMinQty, draft.quantity)));
+    setCoinInput(draft.coinInput);
+    setRecipientUser(draft.recipientUser);
+    setRecipientPhoneNumber(draft.recipientPhoneNumber);
+    setRecipientFields((prev) => ({ ...prev, ...draft.recipientFields }));
+    setDraft(null);
+  }, [draft, selectedId, selectedMinQty, selectedMaxQty, typesQuantity]);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -369,7 +414,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   const breadcrumbItems = [
     { label: generalData?.settings.homepage_label || '', href: '/' },
     { label: generalData?.settings.categories_label || '', href: '/categories' },
-    { label: currentCategory, href: `/categories/${categorySlug}` },
+    { label: calmTitle(currentCategory), href: `/categories/${categorySlug}` },
     ...(subcategoryHidden ? [] : [
       { label: currentSubcategory, href: single ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}` },
     ]),
@@ -386,19 +431,15 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   if (isLoading) {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
-        <div className="w-full max-w-7xl mx-auto">
+        <div className="w-full max-w-[1440px] mx-auto">
           <div className="w-full px-4 md:px-12 pt-6 pb-2">
             <Skeleton className="h-4 w-64" />
           </div>
-          <div className="w-full px-4 md:px-12 mb-4">
-            <Skeleton className="h-9 w-28" rounded="rounded-full" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start w-full px-4 md:px-12 pb-8">
-            <Skeleton className="w-full aspect-square max-h-[600px] max-w-[600px] mx-auto" rounded="rounded-[25px]" />
-            <div className="w-full flex flex-col gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6">
-              <Skeleton className="h-8 w-3/4" />
-              <SkeletonText lines={2} />
-              <Skeleton className="h-11 w-full" rounded="rounded-full" />
+          <div className={LAYOUT}>
+            <div className={LAYOUT_TITLE}><SkeletonText lines={2} /></div>
+            <Skeleton className={LAYOUT_IMAGE} rounded="rounded-xl lg:rounded-2xl" />
+            <div className="w-full flex flex-col gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6 [grid-area:form]">
+              <Skeleton className="h-32 w-full" rounded="rounded-xl" />
               <Skeleton className="h-11 w-full" rounded="rounded-full" />
               <Skeleton className="h-16 w-full" rounded="rounded-xl" />
               <Skeleton className="h-12 w-full" rounded="rounded-full" />
@@ -461,10 +502,6 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         <div className="w-full px-4 md:px-12 pt-6 pb-2">
           <Breadcrumb items={breadcrumbItems} />
         </div>
-        {/*Back Button*/}
-        <div className="w-full px-4 md:px-12 mb-4">
-          <BackButton label={generalData?.settings.back_button_label} href={single || subcategoryHidden ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}`} />
-        </div>
         <CatalogEmpty name={product?.name} />
       </PageLayout>
     );
@@ -520,9 +557,15 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     if (pricesHidden || a.price <= 0 || customAmounts.includes(a)) return null;
     if (!isProrated) return formatPrice(a.price);
     const unit = a.unitAmount && a.unitAmount > 0 ? a.unitAmount : 1;
-    if (isSocial || a.isCustomAmount) return `${formatPrice(a.price)} ${locale === 'ar' ? 'لكل' : 'per'} ${fmt(unit)}`;
+    if ((isSocial || a.isCustomAmount) && unit > 1) return `${formatPrice(a.price)} ${locale === 'ar' ? 'لكل' : 'per'} ${fmt(unit)}`;
+    // The listing card quotes the same single-unit price; the customer types how many.
+    if ((isSocial || a.isCustomAmount) && a.minQty > 1) return `${formatPrice(a.price)} ${locale === 'ar' ? 'للوحدة' : 'each'}`;
     return formatPrice(Math.ceil(Number(((a.price * a.minQty) / unit * 1000).toFixed(6))) / 1000);
   };
+  const pickerOptions = amounts.map((a) => ({ id: a.id, label: amountLabel(a), price: optionPrice(a) }));
+  // Social services keep the list: a panel can offer dozens with long names.
+  const showButtons = showVariationPicker && !isSocial && fitsAsButtons(pickerOptions);
+  const optionsLabel = isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount;
   // Shown live under the coin field and blocks Buy — nothing is silently clamped.
   const coinError = !showCounter
     ? undefined
@@ -556,6 +599,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   // retry: 1 gives up, and nothing ever set the balance after that).
   const cannotAfford = Boolean(user) && balanceStatus === 'known' && currentBalance < total;
   const needsCredits = isApproved && cannotAfford;
+  const buyLabel = isGuest
+    ? (locale === 'ar' ? 'سجّل الدخول للشراء' : 'Sign in to buy')
+    : generalData?.settings.buy_now_button || (locale === 'ar' ? 'اشترِ الآن' : 'Buy now');
+  const whatsappNumber = generalData?.settings.whatsapp_number?.replace(/\D/g, '');
   const addCreditsLabel = locale === 'ar' ? 'إضافة رصيد' : 'Add credits';
   const balanceCheckFailed = Boolean(user) && balanceStatus === 'error';
 
@@ -598,7 +645,18 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
 
     if (!user) {
       // Carry the current page so signing in returns the customer to the product
-      // they were buying instead of dumping them on the homepage.
+      // they were buying instead of dumping them on the homepage, with what they entered.
+      if (product) {
+        savePurchaseDraft({
+          productId: product.id,
+          variationId: selectedAmount.id,
+          quantity,
+          coinInput,
+          recipientUser,
+          recipientPhoneNumber,
+          recipientFields,
+        });
+      }
       router.push(`/auth/signin?callbackUrl=${encodeURIComponent(router.asPath)}`);
       return;
     }
@@ -780,61 +838,46 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     productVariations.length > 0 ? (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark pb-24 lg:pb-0">
         {seoHead}
-        <div className="w-full max-w-7xl mx-auto">
+        <div className="w-full max-w-[1440px] mx-auto">
           {/* Breadcrumb */}
           <div className="w-full px-4 md:px-12 pt-6 pb-2">
             <Breadcrumb items={breadcrumbItems} />
           </div>
-          <div className="w-full px-4 md:px-12 mb-4">
-            <BackButton label={generalData?.settings.back_button_label} href={single || subcategoryHidden ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}`} />
-          </div>
+          <div className={LAYOUT}>
+            <div className={LAYOUT_TITLE}>
+              <h1 className="text-[1.375rem] sm:text-[1.875rem] font-bold text-app-black dark:text-white leading-tight break-words"><bdi>{product?.name}</bdi></h1>
+              {!showVariationPicker && selectedAmount.amount !== product?.name && (
+                <p className="mt-1 text-base sm:text-lg font-semibold text-gray-700 dark:text-gray-200"><bdi>{selectedAmount.amount}</bdi></p>
+              )}
+              {product?.description && (
+                <p className="mt-1 text-[0.9375rem] text-gray-700 dark:text-gray-200">{product.description}</p>
+              )}
+            </div>
 
-          {/* Main Content */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start w-full px-4 md:px-12 pb-8">
-            {/* Product Image */}
-            <div className="w-full lg:sticky lg:top-24 self-start">
-              <div className="relative w-full mx-auto aspect-square max-h-[600px] max-w-[600px]">
-                <div className="block overflow-hidden rounded-[25px] shadow-sm border border-transparent relative h-full w-full">
-                  <ImageWithFallback
-                    // A supplier's custom amount row has no picture of its own.
-                    src={selectedAmount.image || (amountSpec ? product?.full_path?.image ?? null : null)}
-                    alt=""
-                    className="object-cover"
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 600px"
-                  />
-                </div>
-              </div>
+            <div className={`relative overflow-hidden rounded-xl lg:rounded-2xl ${LAYOUT_IMAGE}`}>
+              <ImageWithFallback
+                // A supplier's custom amount row has no picture of its own.
+                src={selectedAmount.image || (amountSpec ? product?.full_path?.image ?? null : null)}
+                alt=""
+                className="object-cover"
+                placeholderClassName="p-3 lg:p-16"
+                fill
+                sizes="(max-width: 1024px) 128px, 600px"
+              />
             </div>
 
             {/* Purchase Panel */}
             <form
               id="purchase-form"
               onSubmit={handleBuyNow}
-              className="w-full flex flex-col gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 sm:p-6 bg-white dark:bg-background-dark"
+              className="w-full flex flex-col gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-4 sm:p-6 bg-white dark:bg-background-dark [grid-area:form]"
             >
-              <div>
-                <h1 className="text-[28px] sm:text-[32px] font-bold text-app-red leading-tight break-words"><bdi>{product?.name}</bdi></h1>
-                {selectedAmount.amount !== product?.name && (
-                  <p className="mt-1 text-lg font-semibold text-black dark:text-white"><bdi>{selectedAmount.amount}</bdi></p>
-                )}
-                {product?.description && (
-                  <p className="text-gray-700 text-[15px] mt-2 dark:text-white">{product.description}</p>
-                )}
-              </div>
-
-              {/* Amount: a dropdown when there is a choice; a single option is shown as
-                  plain text (already selected). Hidden for Coin Recharge (single
-                  per-block rate). */}
-              {!isCoin && !showVariationPicker && (
-              <div>
-                <p className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</p>
-                <p className="w-full px-4 py-2.5 rounded-full bg-gray-50 dark:bg-white/5 text-[16px] uppercase text-black dark:text-white"><bdi>{selectedAmount.amount}</bdi></p>
-              </div>
+              {showButtons && (
+                <OptionPicker label={optionsLabel} options={pickerOptions} value={selectedAmount.id} onChange={setChosenId} />
               )}
-              {showVariationPicker && (
+              {showVariationPicker && !showButtons && (
               <div>
-                <label id="amount-label" htmlFor="amount-trigger" className="block text-gray-800 dark:text-white font-semibold mb-1">{isSocial ? (locale === 'ar' ? 'الخدمة' : 'Service') : generalData?.settings.amount}</label>
+                <label id="amount-label" htmlFor="amount-trigger" className="block text-gray-800 dark:text-white font-semibold mb-1">{optionsLabel}</label>
                 <div ref={dropdownRef} className="relative w-full">
                   <button
                     id="amount-trigger"
@@ -844,7 +887,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                     aria-expanded={dropdownOpen}
                     aria-controls="amount-listbox"
                     aria-labelledby="amount-label amount-value"
-                    className={`w-full flex justify-between items-center box-border bg-white dark:bg-background-dark border border-app-red rounded-full px-4 py-2.5 text-[16px] font-normal uppercase text-app-red transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark ${dropdownOpen ? 'ring-2 ring-app-red' : ''} group`}
+                    className={`w-full flex justify-between items-center box-border bg-white dark:bg-background-dark border border-gray-500 dark:border-gray-400 rounded-full px-4 py-2.5 text-[16px] font-normal uppercase text-app-red transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red focus-visible:ring-offset-2 dark:focus-visible:ring-offset-background-dark ${dropdownOpen ? 'ring-2 ring-app-red' : ''} group`}
                     onClick={() => { setArrowHintDone(true); setDropdownOpen((open) => !open); }}
                     onFocus={() => setArrowHintDone(true)}
                     onKeyDown={(e) => {
@@ -860,8 +903,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                     <span id="amount-value" className="text-start text-black dark:text-white"><bdi>{amountLabel(selectedAmount)}</bdi></span>
                     {/* The arrow: red on a tinted chip so it reads as "open me", a short
                         downward hint on first view (motion-safe only), and a rotation
-                        when open. `!transition-transform` because the global theme
-                        transition rule in globals.css would otherwise win. */}
+                        when open. */}
                     <span
                       aria-hidden="true"
                       onAnimationEnd={() => setArrowHintDone(true)}
@@ -873,14 +915,14 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                         viewBox="0 0 22 22"
                         fill="none"
                         xmlns="http://www.w3.org/2000/svg"
-                        className={`!transition-transform duration-200 ease-out ${dropdownOpen ? 'rotate-180' : ''}`}
+                        className={`transition-transform duration-200 ease-out ${dropdownOpen ? 'rotate-180' : ''}`}
                       >
                         <path d="M6 9L11 14L16 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
                   </button>
                   {dropdownOpen && (
-                    <div id="amount-listbox" role="listbox" aria-labelledby="amount-label" className="absolute left-0 right-0 mt-2 z-20 bg-white dark:bg-background-dark border border-app-red rounded-[12px] py-2 flex flex-col max-h-60 overflow-y-auto scroll-mb-28">
+                    <div id="amount-listbox" role="listbox" aria-labelledby="amount-label" className="absolute left-0 right-0 mt-2 z-20 bg-white dark:bg-background-dark border border-gray-500 dark:border-gray-400 rounded-[12px] py-2 flex flex-col max-h-60 overflow-y-auto scroll-mb-28">
                       {amounts.map((amount: SelectedAmount) => (
                         <button
                           key={amount.id}
@@ -906,7 +948,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                         key={amount.id}
                         type="button"
                         onClick={() => setChosenId(amount.id)}
-                        className="min-h-[44px] rounded-full border border-app-red px-4 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
+                        className="press min-h-[44px] rounded-full border border-app-red px-4 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
                       >
                         <bdi>{amount.amount}</bdi>
                       </button>
@@ -1043,10 +1085,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
               {product?.product_type_id !== PRODUCT_TYPE_USER_ID && !isProrated && !qtyLocked && (
                 <div>
                   <span className="block text-gray-800 dark:text-white font-semibold mb-1">{generalData?.settings.quantity}</span>
-                  <div role="group" aria-label={generalData?.settings.quantity} className="flex items-center border border-app-red rounded-full px-2 py-1 w-full bg-white dark:bg-background-dark justify-between min-w-[160px]">
+                  <div role="group" aria-label={generalData?.settings.quantity} className="flex items-center border border-gray-500 dark:border-gray-400 rounded-full px-2 py-1 w-full bg-white dark:bg-background-dark justify-between min-w-[160px]">
                     <button
                       aria-label={locale === 'ar' ? 'إنقاص الكمية' : 'Decrease quantity'}
-                      className="w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="press w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
                       onClick={() => { setQuantityText(null); setQuantity(q => Math.max(selectedAmount.minQty, q - 1)); }}
                       disabled={quantity <= selectedAmount.minQty}
                       type="button"
@@ -1078,7 +1120,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                     />
                     <button
                       aria-label={locale === 'ar' ? 'زيادة الكمية' : 'Increase quantity'}
-                      className="w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="press w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
                       onClick={() => { setQuantityText(null); setQuantity(q => Math.min(selectedAmount.maxQty ?? Infinity, q + 1)); }}
                       disabled={selectedAmount.maxQty != null && quantity >= selectedAmount.maxQty}
                       type="button"
@@ -1119,7 +1161,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                         name={spec.key}
                         value={valueOf(spec.key)}
                         onChange={(e) => setValueOf(spec.key, e.target.value)}
-                        className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-black dark:text-white"
+                        className={`w-full rounded-xl border bg-white dark:bg-gray-800 px-4 py-3 text-black dark:text-white focus:outline-none focus:ring-2 ${fieldTone(Boolean(fieldErrors[spec.key]))}`}
                       >
                         <option value="" />
                         {(spec.options ?? []).map((option) => (
@@ -1257,38 +1299,50 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                 <Button href="/account-dashboard/add-credits" size="lg" fullWidth>{addCreditsLabel}</Button>
               ) : (
                 <Button type="submit" loading={submitLoading} size="lg" fullWidth>
-                  {generalData?.settings.buy_now_button || (router.locale === "ar" ? "اشترِ الآن" : "Buy now")}
+                  {buyLabel}
                 </Button>
               )}
+              {whatsappNumber && (
+                <a
+                  href={`https://wa.me/${whatsappNumber}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="-my-2 flex min-h-[44px] flex-wrap items-center justify-center gap-x-1.5 rounded-lg text-sm text-gray-700 dark:text-gray-200"
+                >
+                  {locale === 'ar' ? 'تحتاج مساعدة؟' : 'Need help?'}
+                  <span className="font-semibold underline underline-offset-4">
+                    {locale === 'ar' ? 'تواصل معنا عبر واتساب' : 'Chat with us on WhatsApp'}
+                  </span>
+                </a>
+              )}
             </form>
-          </div>
 
-          {/* Variation Description (rich HTML, full width) */}
-          {hasVariationDescription && (
-            <section className="w-full px-4 md:px-12 pt-6 pb-2">
-              <h2 className="text-app-red text-[20px] font-bold mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">
-                {locale === 'ar' ? 'الوصف' : 'Description'}
-              </h2>
-              <SafeHtml
-                className="text-gray-700 dark:text-white leading-relaxed [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-app-red [&_a]:underline [&_h1]:font-bold [&_h2]:font-bold rtl:[&_ul]:pr-6 rtl:[&_ul]:pl-0 rtl:[&_ol]:pr-6 rtl:[&_ol]:pl-0"
-                html={variationDescriptionHtml}
-              />
-            </section>
-          )}
+            {/* Variation Description (rich HTML) */}
+            {hasVariationDescription && (
+              <section className="w-full min-w-0 [grid-area:desc]">
+                <h2 className="mb-3 text-xl font-bold text-app-black dark:text-white">
+                  {locale === 'ar' ? 'الوصف' : 'Description'}
+                </h2>
+                <SafeHtml
+                  className="text-gray-700 dark:text-white leading-relaxed break-words [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-app-red [&_a]:underline [&_h1]:font-bold [&_h2]:font-bold rtl:[&_ul]:pr-6 rtl:[&_ul]:pl-0 rtl:[&_ol]:pr-6 rtl:[&_ol]:pl-0"
+                  html={variationDescriptionHtml}
+                />
+              </section>
+            )}
+          </div>
 
           {/* Related Products */}
           {
             relatedProducts.length > 0 && (
               <section className="w-full px-4 md:px-12 pt-6 pb-8">
-                <h2 className="text-app-red text-[20px] font-bold mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">{generalData?.settings.related_products}</h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <h2 className="mb-4 text-[1.375rem] sm:text-[1.625rem] font-bold text-app-black dark:text-white">{generalData?.settings.related_products}</h2>
+                <div className="grid fit-cols-2 sm:fit-cols-3 lg:fit-cols-4 gap-4">
                   {relatedProducts.map((prod) => (
                     <Card
                       key={prod.id}
                       id={prod.id.toString()}
                       title={prod.name}
                       image={prod.full_path.image}
-                      type="product"
                       // A related product can live in another category.
                       href={productHref(prod)}
                       price={prod}
@@ -1351,7 +1405,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-background-dark border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
           style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
         >
-          <div className="flex min-w-0 flex-col leading-tight">
+          <div className="flex flex-col leading-tight">
             <span className="text-xs text-gray-600 dark:text-gray-300">{generalData?.settings.total}</span>
             <span className={`text-lg font-extrabold text-app-red ${pricesHidden ? 'filter blur-[6px] select-none' : ''}`}>{formatPrice(total)}</span>
             {needsCredits && (
@@ -1363,10 +1417,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
             )}
           </div>
           {needsCredits ? (
-            <Button href="/account-dashboard/add-credits" className="min-h-[44px]">{addCreditsLabel}</Button>
+            <Button href="/account-dashboard/add-credits" className="min-h-[44px] min-w-0 !whitespace-normal">{addCreditsLabel}</Button>
           ) : (
-            <Button type="submit" form="purchase-form" loading={submitLoading} className="min-h-[44px]">
-              {generalData?.settings.buy_now_button || (router.locale === "ar" ? "اشترِ الآن" : "Buy now")}
+            <Button type="submit" form="purchase-form" loading={submitLoading} className="min-h-[44px] min-w-0 !whitespace-normal">
+              {buyLabel}
             </Button>
           )}
         </div>

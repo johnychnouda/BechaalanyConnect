@@ -30,7 +30,7 @@ export default function StatusTabs({ value, onChange, labels, label }: Props) {
           aria-pressed={value === tab.key}
           onClick={() => onChange(tab.key)}
           className={clsx(
-            'flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[15px] font-semibold',
+            'press flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[15px] font-semibold',
             value === tab.key ? tab.active : tab.idle
           )}
         >

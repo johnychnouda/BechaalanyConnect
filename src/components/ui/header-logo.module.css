@@ -1,7 +1,8 @@
 /*
  * Header logo motion: plays on its own, with no hover effect. The logo fades in once
- * on load, then "breathes" in an endless, slow 6 s loop: it grows a little while a
- * glow fades in behind it, then eases back, so it reads as something to click.
+ * on load, then "breathes" three times: it grows a little while a glow fades in behind
+ * it, then eases back, so it reads as something to click. It stops there, so that it does
+ * not keep pulling the eye away from the page.
  * Only transform and opacity move, so there is no layout shift.
  *
  * Everything that moves is inside `prefers-reduced-motion: no-preference`; with
@@ -46,11 +47,11 @@
        painted (LCP). The breathing starts once the fade has finished. */
     animation:
       logo-enter 400ms ease-out backwards,
-      logo-breathe 4s ease-in-out 400ms infinite;
+      logo-breathe 4s ease-in-out 400ms 3;
   }
 
   .glow {
-    animation: logo-glow 4s ease-in-out 400ms infinite;
+    animation: logo-glow 4s ease-in-out 400ms 3;
   }
 }
 

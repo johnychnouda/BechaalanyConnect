@@ -50,11 +50,10 @@ export default function DashboardFilterButton({
     <button
       onClick={onClick}
       className={clsx(
-        'flex shrink-0 flex-row items-center justify-center whitespace-nowrap px-4 gap-[10px] min-h-[44px] rounded-[50.5px]',
+        'press flex shrink-0 flex-row items-center justify-center whitespace-nowrap px-4 gap-[10px] min-h-[44px] rounded-[50.5px]',
         'font-normal text-sm leading-4',
         isActive ? styles.active : ['text-[#070707] dark:text-white dark:border-gray-500', styles.default],
         styles.hover,
-        'transition-all duration-200',
         className
       )}
       type="button"

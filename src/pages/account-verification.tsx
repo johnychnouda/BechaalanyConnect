@@ -31,11 +31,11 @@ interface SlotState {
 }
 
 const primaryBtn =
-  "inline-flex items-center justify-center gap-2 bg-app-red text-white rounded-full font-bold px-4 py-2.5 min-h-[44px] hover:bg-app-red-hover border border-app-red transition-colors duration-200 disabled:opacity-60";
+  "press inline-flex items-center justify-center gap-2 bg-app-red text-white rounded-full font-bold px-4 py-2.5 min-h-[44px] hover:bg-app-red-hover border border-app-red disabled:opacity-60";
 const outlineBtn =
-  "inline-flex items-center justify-center gap-2 border border-app-red text-app-red rounded-full font-semibold px-4 py-2.5 min-h-[44px] hover:bg-app-red hover:text-white transition-colors duration-200";
+  "press inline-flex items-center justify-center gap-2 border border-app-red text-app-red rounded-full font-semibold px-4 py-2.5 min-h-[44px] hover:bg-app-red hover:text-white";
 const neutralBtn =
-  "inline-flex items-center justify-center gap-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 rounded-full font-semibold px-4 py-2.5 min-h-[44px] hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200";
+  "press inline-flex items-center justify-center gap-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 rounded-full font-semibold px-4 py-2.5 min-h-[44px] hover:bg-gray-100 dark:hover:bg-gray-700";
 
 export default function AccountVerificationPage() {
   const router = useRouter();

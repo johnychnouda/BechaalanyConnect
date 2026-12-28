@@ -21,7 +21,7 @@ interface TransactionFilterProps {
 }
 
 const DATE_INPUT =
-  'w-full h-[44px] px-6 border border-[#070707] dark:border-app-red rounded-[50.5px] text-base text-[#070707] dark:text-white bg-white dark:bg-[#2a2a2a] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-app-red';
+  'w-full h-[44px] px-6 border border-[#070707] dark:border-gray-400 rounded-[50.5px] text-base text-[#070707] dark:text-white bg-white dark:bg-[#2a2a2a] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200';
 
 /** The list follows every choice at once. One date alone means "since" or "until". */
 export default function TransactionFilter({

@@ -34,7 +34,7 @@ export default function LanguageThemeSwitcher({ isMobileMenu, setIsMobileMenuOpe
               onClick={() => changeLocale(code)}
               className={clsx(
                 "text-[14px] rounded-sm underline-offset-4",
-                isMobileMenu ? "min-h-[44px] px-3" : "px-0.5",
+                isMobileMenu ? "min-h-[44px] px-3" : "min-h-[28px] min-w-[28px] px-1",
                 isActive && "font-bold underline",
                 !isMobileMenu && "text-app-white focus-visible:outline-white",
                 isMobileMenu && (isActive ? "text-app-red" : "text-app-black dark:text-app-white")

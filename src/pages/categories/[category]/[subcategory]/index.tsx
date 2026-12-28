@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { type GetServerSideProps } from 'next';
-import BackButton from '@/components/ui/back-button';
 import CatalogEmpty from '@/components/ui/catalog-empty';
 import type { FromPriceFields } from '@/components/ui/from-price';
 import Breadcrumb from '@/components/ui/breadcrumb';
@@ -16,6 +15,8 @@ import { loadCatalog } from '@/lib/server-catalog';
 import NotFound from '@/pages/404';
 import { withSiteName } from '@/constants/page-seo';
 import { isolate } from '@/utils/bidi';
+import { calmTitle } from '@/utils/calm-title';
+import BackButton from '@/components/ui/back-button';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -41,6 +42,8 @@ interface SubcategoryData {
   show_products_in_category?: boolean;
 }
 
+const SEARCH_FROM = 8;
+
 // A constant, so an empty list is the same list on every render.
 const NO_PRODUCTS: Product[] = [];
 
@@ -57,7 +60,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
     () => fetchProductsData(locale, categorySlug, subcategorySlug)
   );
   const products = data?.products ?? NO_PRODUCTS;
-  const currentCategory = data?.category ?? '';
+  const currentCategory = calmTitle(data?.category ?? '');
   const currentSubcategory = data?.subcategory ?? '';
 
   // The same redirects as getServerSideProps below, for data that was loaded here instead.
@@ -92,7 +95,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
   ];
 
   return (
-    <div className="container mx-auto px-2 sm:px-4 py-4 sm:py-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
       {data && (
         <SeoHead
           seo={{
@@ -105,22 +108,15 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
           }}
         />
       )}
-      <div className="px-2 sm:px-0">
-        <Breadcrumb items={breadcrumbItems} />
-        <BackButton
-          href={`/categories/${categorySlug}`}
-          className="mb-2 sm:mb-4"
-          label={generalData?.settings.back_button_label || ''}
-        />
-      </div>
+      <Breadcrumb items={breadcrumbItems} />
 
       {!isLoading && !error && (
-        <h1 className="text-[clamp(20px,5vw,32px)] font-bold text-gray-900 dark:text-white mt-4 sm:mt-8 mb-4 px-2 sm:px-0">
+        <h1 className="mb-6 text-[26px] sm:text-[32px] font-bold leading-tight text-app-black dark:text-white">
           {currentSubcategory}
         </h1>
       )}
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 py-8">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4 py-8">
           {[...Array(4)].map((_, i) => (
             <CardSkeleton key={i} />
           ))}
@@ -129,31 +125,37 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
         /* Was set but never rendered — a failed fetch fell through to the
            `products.length > 0` check below and rendered <ComingSoon>,
            exactly like the parent category page's same bug. */
-        <ErrorState
-          message={locale === 'ar' ? 'تعذر تحميل المنتجات' : 'Failed to load these products'}
-          onRetry={reload}
-          retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
-        />
+        <div>
+          <BackButton href={`/categories/${categorySlug}`} className="mb-4" label={generalData?.settings.back_button_label || ''} />
+          <ErrorState
+            message={locale === 'ar' ? 'تعذر تحميل المنتجات' : 'Failed to load these products'}
+            onRetry={reload}
+            retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+          />
+        </div>
       ) : redirectTo ? null : products.length > 0 ? (
-        <div className="mt-4 sm:mt-8 px-2 sm:px-0">
-          <div className="relative mb-6 max-w-md">
-            <MagnifyingGlassIcon
-              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={
-                locale === 'ar'
-                  ? `ابحث في ${currentSubcategory}...`
-                  : `Search in ${currentSubcategory}...`
-              }
-              aria-label={locale === 'ar' ? 'بحث' : 'Search'}
-              className="ps-11"
-            />
-          </div>
+        <div>
+          {/* A handful of items needs no search box. */}
+          {(products.length > SEARCH_FROM || searchQuery) && (
+            <div className="relative mb-6 max-w-md">
+              <MagnifyingGlassIcon
+                className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder={
+                  locale === 'ar'
+                    ? `ابحث في ${currentSubcategory}...`
+                    : `Search in ${currentSubcategory}...`
+                }
+                aria-label={locale === 'ar' ? 'بحث' : 'Search'}
+                className="ps-11"
+              />
+            </div>
+          )}
           {filteredItems.length === 0 ? (
             <EmptyState
               icon={<MagnifyingGlassIcon className="w-10 h-10" />}
@@ -170,14 +172,13 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
             />
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
+              <div className="grid fit-cols-2 md:fit-cols-3 lg:fit-cols-4 gap-2 sm:gap-4">
                 {paginatedItems.map(product => (
                   <Card
                     key={product.id}
                     id={product.id}
                     title={product.name}
                     image={product.full_path.image}
-                    type="product"
                     href={`/categories/${categorySlug}/${subcategorySlug}/${product.slug}`}
                     price={product}
                   />

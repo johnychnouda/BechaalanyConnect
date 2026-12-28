@@ -31,7 +31,7 @@ interface PaginationProps {
   className?: string;
 }
 
-const pill = 'rounded-full border border-app-red text-app-black dark:text-white';
+const pill = 'press rounded-full border border-app-red text-app-black dark:text-white';
 const interactive = 'hover:bg-app-red hover:text-white';
 
 export function Pagination({
@@ -70,7 +70,7 @@ export function Pagination({
               onClick={() => onPageChange(item)}
               aria-current={item === currentPage ? 'page' : undefined}
               className={clsx(
-                'min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2 rounded-full border',
+                'press min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2 rounded-full border',
                 item === currentPage
                   ? 'bg-app-red text-white border-app-red'
                   : clsx('border-app-red text-app-black dark:text-white', interactive)
