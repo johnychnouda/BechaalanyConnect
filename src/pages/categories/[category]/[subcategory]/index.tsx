@@ -2,7 +2,8 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { type GetServerSideProps } from 'next';
 import BackButton from '@/components/ui/back-button';
-import ComingSoon from '@/components/ui/coming-soon';
+import CatalogEmpty from '@/components/ui/catalog-empty';
+import type { FromPriceFields } from '@/components/ui/from-price';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import Card from '@/components/ui/card';
 import { fetchProductsData } from '@/services/api.service';
@@ -22,7 +23,7 @@ import Pagination from '@/components/ui/pagination';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { useListSearchPagination } from '@/hooks/use-list-search-pagination';
 
-interface Product {
+interface Product extends FromPriceFields {
   id: string;
   name: string;
   slug: string;
@@ -137,7 +138,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
         <div className="mt-4 sm:mt-8 px-2 sm:px-0">
           <div className="relative mb-6 max-w-md">
             <MagnifyingGlassIcon
-              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-neutral-400 pointer-events-none"
+              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
               aria-hidden="true"
             />
             <Input
@@ -178,6 +179,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
                     image={product.full_path.image}
                     type="product"
                     href={`/categories/${categorySlug}/${subcategorySlug}/${product.slug}`}
+                    price={product}
                   />
                 ))}
               </div>
@@ -191,7 +193,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
           )}
         </div>
       ) : (
-        <ComingSoon />
+        <CatalogEmpty name={currentSubcategory} href={`/categories/${categorySlug}`} />
       )}
     </div>
   );

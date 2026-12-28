@@ -70,7 +70,7 @@ export function Pagination({
               onClick={() => onPageChange(item)}
               aria-current={item === currentPage ? 'page' : undefined}
               className={clsx(
-                'min-w-[2.25rem] px-2 sm:px-3 py-1 rounded-full border',
+                'min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2 rounded-full border',
                 item === currentPage
                   ? 'bg-app-red text-white border-app-red'
                   : clsx('border-app-red text-app-black dark:text-white', interactive)
@@ -95,7 +95,7 @@ export function Pagination({
         disabled={isFirst}
         aria-label={prevLabel}
         className={clsx(
-          'flex items-center gap-1 px-3 py-1',
+          'flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center gap-1 px-2 sm:px-3',
           pill,
           isFirst ? 'opacity-50 cursor-not-allowed' : interactive
         )}
@@ -121,7 +121,7 @@ export function Pagination({
         disabled={isLast}
         aria-label={nextLabel}
         className={clsx(
-          'flex items-center gap-1 px-3 py-1',
+          'flex min-h-[44px] min-w-[40px] sm:min-w-[44px] items-center justify-center gap-1 px-2 sm:px-3',
           pill,
           isLast ? 'opacity-50 cursor-not-allowed' : interactive
         )}

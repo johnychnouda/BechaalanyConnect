@@ -10,7 +10,7 @@ interface GoogleButtonProps {
 const GoogleButton = ({ onClick, text = "SIGNUP WITH GOOGLE", locale = "en" }: GoogleButtonProps) => {
   return (
     <StyledWrapper>
-      <button className="button" onClick={onClick}>
+      <button type="button" className="button" onClick={onClick}>
         {
           locale === "ar" &&
           <span className="text">{text}</span>
@@ -44,6 +44,8 @@ const StyledWrapper = styled.div`
     border-radius: 35px;
     align-items: center;
     justify-content: center;
+    gap: 10px;
+    min-height: 44px;
     border: solid #d63224 2px;
     outline: none;
     background: transparent;
@@ -58,7 +60,6 @@ const StyledWrapper = styled.div`
   .svg {
     height: 24px;
     min-width: 24px;
-    margin-inline-end: 10px;
     flex-shrink: 0;
   }
 
@@ -84,7 +85,6 @@ const StyledWrapper = styled.div`
     .svg {
       height: 20px;
       min-width: 20px;
-      margin-inline-end: 8px;
     }
   }
   @media (max-width: 340px) {
@@ -98,7 +98,6 @@ const StyledWrapper = styled.div`
     .svg {
       height: 16px;
       min-width: 16px;
-      margin-inline-end: 6px;
     }
   }
 

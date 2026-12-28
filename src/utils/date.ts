@@ -8,31 +8,21 @@
 
 type AppLocale = string | undefined;
 
-const intlLocale = (locale: AppLocale): string => (locale === 'ar' ? 'ar-EG' : 'en-US');
+const intlLocale = (locale: AppLocale): string => (locale === 'ar' ? 'ar-EG' : 'en-GB');
 
+/** A row's date and time, day first: "28/12/2026 03:05 PM". */
 export const formatDate = (dateString: string, locale?: AppLocale): string => {
   const date = new Date(dateString);
   const tag = intlLocale(locale);
 
-  // Format date as YYYY-MM-DD
-  const formattedDate = date.toLocaleDateString(tag, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).replace(/\//g, '-');
+  const day = date.toLocaleDateString(tag, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  const time = date
+    .toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit', hour12: true })
+    // No space (or non-breaking space) before AM/PM, so the time never wraps.
+    .replace(/\s/g, '')
+    .toUpperCase();
 
-  // Format time in 12-hour format, remove all spaces (including non-breaking) before AM/PM
-  let formattedTime = date.toLocaleTimeString(tag, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
-  });
-
-  // Remove all spaces (including non-breaking) before AM/PM
-  formattedTime = formattedTime.replace(/\s/g, '');
-
-  return `${formattedDate} ${formattedTime}`;
+  return `${day} ${time}`;
 };
 
 /**

@@ -157,3 +157,28 @@ body,
     height: 28px;
   }
 }
+
+/* The bar shown while the next page loads: it slows down as it fills, since the end is unknown. */
+.route-progress {
+  transform-origin: left;
+  animation: route-progress 8s cubic-bezier(0.05, 0.7, 0.2, 1) forwards;
+}
+
+html[dir='rtl'] .route-progress {
+  transform-origin: right;
+}
+
+@keyframes route-progress {
+  from {
+    transform: scaleX(0.1);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-progress {
+    animation: none;
+  }
+}

@@ -1,7 +1,7 @@
 import { isolate } from '@/utils/bidi';
 import { Order } from '@/context/AuthContext';
 import { ProcessedOrder } from '@/components/dashboard/orderRow';
-import { formatAmount } from '@/utils/money';
+import { formatPrice } from '@/utils/money';
 import { formatLebanesePhone } from '@/utils/lebanese-phone';
 
 /**
@@ -19,7 +19,7 @@ export function toProcessedOrder(order: Order, locale: string = 'en'): Processed
     delivery === 'delivered' ? 'accepted' : delivery === 'rejected' ? 'rejected' : 'pending';
 
   const title = `${order.product_variation.product.name} | ${order.product_variation.name}`;
-  const value = `$${formatAmount(order.total_price)}`;
+  const value = formatPrice(order.total_price);
 
   const recipient_info = recipientInfo(order, locale);
 

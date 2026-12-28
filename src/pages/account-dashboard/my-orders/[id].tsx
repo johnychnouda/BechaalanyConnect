@@ -17,7 +17,7 @@ import { deliveryStatusOf, toProcessedOrder } from '@/utils/order';
 import { useLanguage } from '@/hooks/use-language';
 import { useGlobalContext } from '@/context/GlobalContext';
 import type { Order } from '@/context/AuthContext';
-import { formatAmount } from '@/utils/money';
+import { formatPrice } from '@/utils/money';
 
 
 export default function OrderDetailPage() {
@@ -110,7 +110,7 @@ export default function OrderDetailPage() {
           </p>
           <button
             onClick={() => router.push('/account-dashboard/my-orders')}
-            className="px-5 py-2 rounded-[25px] bg-app-red text-white text-sm font-medium hover:bg-app-red-hover transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-[25px] bg-app-red text-white text-sm font-medium hover:bg-app-red-hover transition-colors"
           >
             {locale === 'en' ? 'Back to My Orders' : 'العودة إلى طلباتي'}
           </button>
@@ -129,7 +129,7 @@ export default function OrderDetailPage() {
           <p className="text-app-red mb-3">{toMessage(error, locale)}</p>
           <button
             onClick={() => refetch()}
-            className="px-5 py-2 rounded-[25px] bg-app-red text-white text-sm font-medium hover:bg-app-red-hover transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-[25px] bg-app-red text-white text-sm font-medium hover:bg-app-red-hover transition-colors"
           >
             {locale === 'en' ? 'Try again' : 'إعادة المحاولة'}
           </button>
@@ -202,6 +202,12 @@ export default function OrderDetailPage() {
                 : 'تم رفض هذا الطلب وتمت إعادة كامل المبلغ إلى رصيدك.'}
             </p>
           )}
+          {isRejected && order.rejected_reason && (
+            <p className="mt-2 text-sm text-[#070707] dark:text-white whitespace-pre-line break-words">
+              <span className="font-semibold">{locale === 'en' ? 'Reason: ' : 'السبب: '}</span>
+              <bdi>{order.rejected_reason}</bdi>
+            </p>
+          )}
         </div>
 
         {/* Product summary */}
@@ -233,7 +239,7 @@ export default function OrderDetailPage() {
               {unitPrice >= 0.01 && (
                 <div>
                   <div className="text-gray-600 dark:text-[#a0a0a0] text-xs">{locale === 'en' ? 'Unit price' : 'سعر الوحدة'}</div>
-                  <div className="text-[#070707] dark:text-white font-medium">${formatAmount(unitPrice)}</div>
+                  <div className="text-[#070707] dark:text-white font-medium">{formatPrice(unitPrice)}</div>
                 </div>
               )}
               {processed.recipient_info && (
@@ -264,7 +270,7 @@ export default function OrderDetailPage() {
         <div className="flex justify-end">
           <button
             onClick={() => setShowPreview(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md text-sm font-medium"
+            className="flex min-h-[44px] items-center gap-2 px-4 py-2.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md text-sm font-medium"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

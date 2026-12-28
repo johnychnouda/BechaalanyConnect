@@ -63,13 +63,16 @@ function CopyableSecret({
   onDismiss: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      setCopyFailed(false);
     } catch {
       setCopied(false);
+      setCopyFailed(true);
     }
   };
 
@@ -92,10 +95,17 @@ function CopyableSecret({
           {copied ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ' : 'Copy'}
         </Button>
       </div>
+      {copyFailed && (
+        <p role="alert" className="text-sm font-semibold text-red-600 dark:text-red-400">
+          {ar
+            ? 'تعذّر النسخ. حدّد النص وانسخه يدوياً.'
+            : 'Could not copy. Select the text and copy it yourself.'}
+        </p>
+      )}
       <button
         type="button"
         onClick={onDismiss}
-        className="text-xs underline w-fit text-neutral-500"
+        className="min-h-[44px] text-sm underline w-fit text-gray-600 dark:text-gray-300"
       >
         {ar ? 'لقد حفظته' : "I've saved it"}
       </button>
@@ -114,7 +124,7 @@ export default function ApiKeysPage() {
   const [webhookPassword, setWebhookPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
   const [webhookError, setWebhookError] = useState<string | null>(null);
@@ -146,7 +156,6 @@ export default function ApiKeysPage() {
     },
     onSuccess: res => {
       setNewKey(res.key);
-      setCopied(false);
       setName('');
       setIps('');
       setKeyPassword('');
@@ -159,7 +168,15 @@ export default function ApiKeysPage() {
 
   const revoke = useMutation({
     mutationFn: async (id: number) => api.delete(`/user/api-keys/${id}`),
+    onMutate: () => setRevokeError(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['api-keys'] }),
+    onError: err =>
+      setRevokeError(
+        getErrorMessage(
+          err,
+          ar ? 'تعذّر إلغاء المفتاح. ما زال يعمل.' : 'Could not revoke the key. It still works.'
+        )
+      ),
   });
 
   // Edited value, else what is saved.
@@ -211,6 +228,10 @@ export default function ApiKeysPage() {
       setNewSecret(null);
       onWebhookDone(res);
     },
+    onError: err =>
+      setWebhookError(
+        getErrorMessage(err, ar ? 'تعذّر حذف الـ Webhook.' : 'Could not remove the webhook.')
+      ),
   });
 
   const onRemoveWebhook = () => {
@@ -225,16 +246,6 @@ export default function ApiKeysPage() {
       ? 'إنشاء مفتاح سري جديد؟ سيتوقف المفتاح الحالي عن العمل فوراً.'
       : 'Generate a new signing secret? The current one stops verifying immediately.';
     if (window.confirm(question)) rotateSecret.mutate();
-  };
-
-  const copyKey = async () => {
-    if (!newKey) return;
-    try {
-      await navigator.clipboard.writeText(newKey);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   };
 
   const onRevoke = (key: ApiKeyRow) => {
@@ -300,36 +311,17 @@ export default function ApiKeysPage() {
             )}
 
             {newKey && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-app-red/30 bg-app-red/5 p-4">
-                <p className="text-sm font-semibold">
-                  {ar
-                    ? 'انسخ مفتاحك الآن — لن يظهر مرة أخرى.'
-                    : 'Copy your key now — it will not be shown again.'}
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-                  <code
-                    dir="ltr"
-                    className="flex-1 break-all rounded-lg bg-white dark:bg-[#1a1a1a] border border-app-red/20 px-3 py-2 text-sm"
-                  >
-                    {newKey}
-                  </code>
-                  <Button type="button" variant="outline" size="sm" onClick={copyKey}>
-                    {copied ? (
-                      <CheckIcon className="w-4 h-4" />
-                    ) : (
-                      <ClipboardDocumentIcon className="w-4 h-4" />
-                    )}
-                    {copied ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ' : 'Copy'}
-                  </Button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setNewKey(null)}
-                  className="text-xs underline w-fit text-neutral-500"
-                >
-                  {ar ? 'لقد حفظته' : "I've saved it"}
-                </button>
-              </div>
+              <CopyableSecret
+                key={newKey}
+                value={newKey}
+                ar={ar}
+                note={
+                  ar
+                    ? 'انسخ مفتاحك الآن. لن يظهر مرة أخرى.'
+                    : 'Copy your key now. It will not be shown again.'
+                }
+                onDismiss={() => setNewKey(null)}
+              />
             )}
 
             <form
@@ -392,8 +384,13 @@ export default function ApiKeysPage() {
 
             <div className="flex flex-col gap-3">
               <h2 className="text-lg font-semibold">{ar ? 'مفاتيحك' : 'Your keys'}</h2>
+              {revokeError && (
+                <p role="alert" className="text-sm font-semibold text-red-600 dark:text-red-400">
+                  {revokeError}
+                </p>
+              )}
               {data.keys.length === 0 ? (
-                <p className="text-sm text-neutral-500">
+                <p className="text-sm text-gray-600 dark:text-gray-300">
                   {ar ? 'لا توجد مفاتيح بعد.' : 'No keys yet.'}
                 </p>
               ) : (
@@ -405,10 +402,10 @@ export default function ApiKeysPage() {
                     >
                       <div className="flex flex-col gap-1 min-w-0">
                         <span className="font-semibold truncate">{key.name}</span>
-                        <span dir="ltr" className="text-xs text-neutral-500 font-mono">
+                        <span dir="ltr" className="text-xs text-gray-600 dark:text-gray-300 font-mono">
                           {key.prefix}…
                         </span>
-                        <span className="text-xs text-neutral-500">
+                        <span className="text-xs text-gray-600 dark:text-gray-300">
                           {ar ? 'آخر استخدام: ' : 'Last used: '}
                           {key.last_used_at
                             ? formatDateTime(key.last_used_at, locale)
@@ -461,8 +458,8 @@ export default function ApiKeysPage() {
                   ar={ar}
                   note={
                     ar
-                      ? 'انسخ المفتاح السري للتوقيع الآن — لن يظهر مرة أخرى.'
-                      : 'Copy your signing secret now — it will not be shown again.'
+                      ? 'انسخ المفتاح السري للتوقيع الآن. لن يظهر مرة أخرى.'
+                      : 'Copy your signing secret now. It will not be shown again.'
                   }
                   onDismiss={() => setNewSecret(null)}
                 />
@@ -488,7 +485,7 @@ export default function ApiKeysPage() {
               )}
 
               {data.webhook && (
-                <p className="text-xs text-neutral-500">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   {ar ? 'آخر تسليم: ' : 'Last delivery: '}
                   {data.webhook.last_delivery_at
                     ? formatDateTime(data.webhook.last_delivery_at, locale)

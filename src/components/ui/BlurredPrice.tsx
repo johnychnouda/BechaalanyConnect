@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/hooks/use-language';
-import { formatAmount } from '@/utils/money';
+import { formatPrice } from '@/utils/money';
 
 interface BlurredPriceProps {
   price: number;
@@ -22,15 +22,14 @@ const BlurredPrice: React.FC<BlurredPriceProps> = ({ price, className = '', onCl
   return (
     <button
       type="button"
-      className={`font-bold text-[18px] text-app-red cursor-pointer ${className}`}
+      className={`min-h-[44px] font-bold text-[18px] text-app-red cursor-pointer ${className}`}
       onClick={handleClick}
       aria-pressed={!isBlurred}
-      aria-label={isRTL ? (isBlurred ? 'إظهار الرصيد' : 'إخفاء الرصيد') : isBlurred ? 'Show balance' : 'Hide balance'}
+      aria-label={isBlurred ? (isRTL ? 'إظهار الرصيد' : 'Show balance') : `${isRTL ? 'رصيدك' : 'Your balance'}: ${formatPrice(price)}`}
     >
-      <span className={isBlurred ? 'filter blur-[4px]' : ''}>
-        {formatAmount(price)}
-      </span>
-      <span className="ms-1">$</span>
+      <bdi dir="ltr" className={isBlurred ? 'filter blur-[4px]' : ''}>
+        {formatPrice(price)}
+      </bdi>
     </button>
   );
 };

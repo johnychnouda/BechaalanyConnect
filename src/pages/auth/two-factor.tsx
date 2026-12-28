@@ -70,9 +70,9 @@ export default function TwoFactorPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full space-y-6">
           <div className="text-center">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
               {t("Two-factor verification", "التحقق بخطوتين")}
-            </h2>
+            </h1>
             <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300">
               {useRecovery
                 ? t("Enter one of your recovery codes.", "أدخل أحد رموز الاسترداد الخاصة بك.")
@@ -101,8 +101,8 @@ export default function TwoFactorPage() {
               </p>
             )}
 
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input type="checkbox" className="h-5 w-5 accent-app-red" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
               {t("Remember this device for 30 days", "تذكّر هذا الجهاز لمدة 30 يوماً")}
             </label>
 
@@ -114,7 +114,7 @@ export default function TwoFactorPage() {
           <div className="flex flex-col items-center gap-2 text-sm">
             <button
               type="button"
-              className="text-app-red underline"
+              className="min-h-[44px] text-app-red underline"
               onClick={() => {
                 setUseRecovery(!useRecovery);
                 setCode("");
@@ -123,7 +123,13 @@ export default function TwoFactorPage() {
             >
               {useRecovery ? t("Use my authenticator app", "استخدام تطبيق المصادقة") : t("Use a recovery code", "استخدام رمز استرداد")}
             </button>
-            <Link href="/auth/signin" className="text-gray-600 dark:text-gray-400 underline">
+            <p className="text-center text-gray-700 dark:text-gray-300">
+              {t("Lost your phone and your recovery codes?", "فقدت هاتفك ورموز الاسترداد؟")}{" "}
+              <Link href="/contact-us" className="inline-block py-2 text-app-red underline">
+                {t("Contact support", "تواصل مع الدعم")}
+              </Link>
+            </p>
+            <Link href="/auth/signin" className="inline-flex min-h-[44px] items-center text-gray-600 dark:text-gray-400 underline">
               {t("Back to sign in", "العودة إلى تسجيل الدخول")}
             </Link>
           </div>

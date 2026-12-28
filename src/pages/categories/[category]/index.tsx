@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import BackButton from '@/components/ui/back-button';
-import ComingSoon from '@/components/ui/coming-soon';
+import CatalogEmpty from '@/components/ui/catalog-empty';
+import type { FromPriceFields } from '@/components/ui/from-price';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import Card from '@/components/ui/card';
 import NotFound from '@/pages/404';
@@ -33,7 +34,7 @@ interface SubCategory {
 
 // A product from a subcategory flagged `show_products_in_category` — listed
 // here on the category page, since that subcategory is not a storefront level.
-interface CategoryProduct {
+interface CategoryProduct extends FromPriceFields {
   id: number;
   slug: string;
   name: string;
@@ -162,7 +163,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
           </h1>
           <div className="relative mb-6 max-w-md">
             <MagnifyingGlassIcon
-              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-neutral-400 pointer-events-none"
+              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
               aria-hidden="true"
             />
             <Input
@@ -210,6 +211,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
                       image={entry.item.full_path.image}
                       type="product"
                       href={`/categories/${category}/${entry.item.subcategory.slug}/${entry.item.slug}`}
+                      price={entry.item}
                     />
                   )
                 )}
@@ -224,7 +226,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
           )}
         </div>
       ) : (
-        <ComingSoon title={currentCategory} />
+        <CatalogEmpty name={currentCategory} />
       )}
     </div>
   );

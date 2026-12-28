@@ -11,43 +11,27 @@ import { useGlobalContext } from "@/context/GlobalContext";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
 import { Input } from "@/components/ui/primitives/Input";
+import PasswordInput from "@/components/ui/password-input";
 
-function EyeIcon({ open }: { open: boolean }) {
-  return open ? (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-5 h-5 transition-transform duration-200 hover:scale-110"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ) : (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-5 h-5 transition-transform duration-200 hover:scale-110"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-      <line x1="1" y1="1" x2="23" y2="23" />
-    </svg>
-  );
-}
+/** Set by the page that sent the customer here. Only these fixed codes: never text from the address. */
+const NOTICES: Record<string, { en: string; ar: string }> = {
+  "password-reset": {
+    en: "Your password is changed. Sign in with the new one.",
+    ar: "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
+  },
+  "password-reset-2fa": {
+    en: "Your password is changed. Sign in with it, then enter the code from your authenticator app.",
+    ar: "تم تغيير كلمة المرور. سجّل الدخول بها ثم أدخل رمز تطبيق المصادقة.",
+  },
+  "email-verified": {
+    en: "Your email is verified. You can sign in now.",
+    ar: "تم التحقق من بريدك الإلكتروني. يمكنك تسجيل الدخول الآن.",
+  },
+};
 
 export default function SigninPage() {
   const { login, loginWithGoogle, loading } = useAuth();
   const [error, setError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [success, setSuccess] = useState(false);
   const router = useRouter();
   const { generalData } = useGlobalContext();
@@ -64,21 +48,8 @@ export default function SigninPage() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   };
 
-  /**
-   * Sign-in checks only that a password was entered.
-   *
-   * This used to enforce full password STRENGTH here — lowercase, uppercase, digit,
-   * symbol, 8+ characters — on the *login* form. That is the wrong place for it:
-   * any account whose password predates the current policy (or was created through
-   * Google, or set before the rule tightened) could not even submit the form, and
-   * the user was shown a validation error implying they had typed it wrongly.
-   *
-   * Worse, the rule here required a lowercase letter while the signup rule did not,
-   * so the two disagreed and a password accepted at registration could be rejected
-   * at login. Strength belongs on signup and reset only — see src/utils/password.ts.
-   */
-  const validatePassword = (value: string) => value.trim().length > 0;
-
+  // Sign-in only checks that a password was entered. Strength belongs where one is chosen
+  // (src/utils/password.ts): an older account must still be able to sign in.
   const onSubmit = async (data: FieldValues) => {
     setError("");
     setSuccess(false);
@@ -102,14 +73,13 @@ export default function SigninPage() {
     try {
       await loginWithGoogle();
     } catch (err: Error | unknown) {
-      setError(getErrorMessage(err, locale === "ar" ? "فشل تسجيل الدخول بواسطة الإنترنت. يرجى المحاولة مرة أخرى." : "Google login failed. Please try again."));
+      setError(getErrorMessage(err, locale === "ar" ? "فشل تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى." : "Google login failed. Please try again."));
     }
   };
 
-  const PasswordValidationErrorMessage = locale === "ar" ?
-    "يجب أن يكون كلمة المرور على الأقل 8 أحرف, تشمل حروف كبيرة وصغيرة ورقم ورمز خاص."
-    :
-    "Password must be at least 8 characters, include uppercase, lowercase, a number, and a special character.";
+  const notice = typeof router.query.notice === "string" && Object.hasOwn(NOTICES, router.query.notice)
+    ? NOTICES[router.query.notice][isArabic ? "ar" : "en"]
+    : null;
 
   return (
     <PageLayout>
@@ -126,17 +96,22 @@ export default function SigninPage() {
 
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
             {error && (
-              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold" role="alert">
+              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-sm font-semibold" role="alert">
                 {error}
               </div>
             )}
+            {notice && !error && !success && (
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
+                {notice}
+              </div>
+            )}
             {router.query.expired === "1" && !error && !success && (
-              <div className="w-full mb-4 text-center text-app-black dark:text-white text-xs sm:text-sm font-semibold" role="status">
+              <div className="w-full mb-4 text-center text-app-black dark:text-white text-sm font-semibold" role="status">
                 {locale === "ar" ? "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى." : "Your session has expired. Please sign in again."}
               </div>
             )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold" role="status">
+              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
                 {
                   locale === "ar" ?
                     "تم تسجيل الدخول بنجاح!"
@@ -162,33 +137,19 @@ export default function SigninPage() {
               </FormField>
 
               <FormField label={generalData?.logging_page_settings.password_placeholder || (isArabic ? "كلمة المرور" : "Password")} error={errors.password?.message as string}>
-                <div className="relative w-full">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    {...register("password", {
-                      required: isArabic ? "كلمة المرور مطلوبة." : "Password is required.",
-                      validate: value =>
-                        validatePassword(value) || PasswordValidationErrorMessage
-                    })}
-                    required
-                    className="pr-12 rtl:pl-12 rtl:pr-4"
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-4 rtl:left-4 rtl:right-auto top-1/2 -translate-y-1/2 p-1 rounded-full text-app-red hover:bg-app-red/10 transition-colors duration-200"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={isArabic ? (showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور") : showPassword ? "Hide password" : "Show password"}
-                  >
-                    <EyeIcon open={showPassword} />
-                  </button>
-                </div>
+                <PasswordInput
+                  {...register("password", {
+                    required: isArabic ? "كلمة المرور مطلوبة." : "Password is required.",
+                  })}
+                  required
+                  autoComplete="current-password"
+                />
               </FormField>
 
               <div className="w-full flex justify-end">
                 <Link
                   href="/auth/forgot-password"
-                  className="text-sm text-app-red hover:underline font-semibold"
+                  className="inline-flex min-h-[44px] items-center text-sm text-app-red hover:underline font-semibold"
                 >
                   {generalData?.logging_page_settings.forget_password_label}
                 </Link>
@@ -203,10 +164,10 @@ export default function SigninPage() {
                   <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300">
                     {
                       locale === "ar" ?
-                        "او استمرار ب"
+                        "أو المتابعة باستخدام"
                         :
                         "Or continue with"
                     }

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { toMessage } from "@/utils/error-message";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
+import { EmptyState } from "@/components/ui/primitives/EmptyState";
 import { SkeletonRow } from "@/components/ui/primitives/Skeleton";
 
 
@@ -46,7 +47,7 @@ export default function AddCredits() {
         <div className="w-fit">
           <BackButton label={generalData?.settings?.back_button_label} />
         </div>
-        <div className="text-app-red text-[clamp(24px,5vw,36px)] font-semibold leading-[clamp(28px,6vw,42px)] uppercase tracking-tight">{dashboardSettings?.dashboard_page_settings?.add_credits_page_title}</div>
+        <h1 className="text-app-red text-[clamp(24px,5vw,36px)] font-semibold leading-[clamp(28px,6vw,42px)] uppercase tracking-tight">{dashboardSettings?.dashboard_page_settings?.add_credits_page_title || (router.locale === "ar" ? "إضافة رصيد" : "Add credits")}</h1>
         {isLoading && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 w-full mx-1">
             {[...Array(3)].map((_, i) => (
@@ -62,7 +63,13 @@ export default function AddCredits() {
             className="py-16"
           />
         )}
-        {!isLoading && !loadError && (
+        {!isLoading && !loadError && creditTypes.length === 0 && (
+          <EmptyState
+            title={router.locale === 'ar' ? 'لا توجد طرق دفع متاحة الآن.' : 'No payment methods are available right now.'}
+            action={{ label: router.locale === 'ar' ? 'تواصل مع الدعم' : 'Contact support', href: '/contact-us' }}
+          />
+        )}
+        {!isLoading && !loadError && creditTypes.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 w-full mx-1 justify-center">
             {creditTypes.map(option => (
               <div

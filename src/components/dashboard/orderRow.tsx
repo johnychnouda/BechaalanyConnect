@@ -4,6 +4,7 @@ import { generateOrderReceiptFromProcessedOrder } from "@/utils/pdf-generator";
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import ReceiptPreviewModal from '@/components/ui/receipt-preview-modal';
+import { orderStatusOf, STATUS_TEXT } from '@/utils/order-status';
 import OrderCodes from '@/components/ui/order-codes';
 
 export interface ProcessedOrder {
@@ -29,17 +30,17 @@ export interface ProcessedOrder {
 
 const statusMeta = {
   accepted: {
-    color: "#5FD568", label: "Accepted", icon: (
+    color: "#5FD568", icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="12" fill="#5FD568" /><path d="M7 13.5L11 17L17 11" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     )
   },
   rejected: {
-    color: "#E73828", label: "Rejected", icon: (
+    color: "#E73828", icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="12" fill="#E73828" /><path d="M8 8L16 16M16 8L8 16" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     )
   },
   pending: {
-    color: "#FB923C", label: "Pending", icon: (
+    color: "#FB923C", icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="12" fill="#FB923C" /><path d="M12 7V12L15 14" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     )
   },
@@ -47,6 +48,7 @@ const statusMeta = {
 
 function OrderRow({ order }: { order: ProcessedOrder }) {
   const meta = statusMeta[order.status];
+  const status = orderStatusOf(order);
   const router = useRouter();
   const { locale } = router;
   const [isExporting, setIsExporting] = useState(false);
@@ -88,7 +90,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
         {/* Left Section - Icon, Title, Date */}
         <div className="flex flex-row items-start md:items-center p-0 gap-4 ">
           {/* Icon Circle */}
-          <div className="relative w-9 h-9">
+          <div className="relative w-9 h-9 shrink-0" aria-hidden="true">
             <div className={`absolute w-9 h-9 rounded-full`} style={{ background: meta.color }}></div>
             <span className="absolute start-[6px] top-[6px]">{meta.icon}</span>
           </div>
@@ -123,8 +125,9 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                 </div>
               )
             }
-            <div>
-              <span className="h-[14px] font-normal text-xs leading-[14px] text-gray-600 dark:text-gray-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className={`text-sm font-semibold ${STATUS_TEXT[status.state]}`}>{status[locale === 'ar' ? 'ar' : 'en']}</span>
+              <span className="font-normal text-xs leading-[14px] text-gray-600 dark:text-gray-300">
                 <bdi>{formatDate(order.date)}</bdi>
               </span>
             </div>
@@ -139,7 +142,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                 {/* Export PDF Button */}
                 <button
                   onClick={handlePreview}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
                   type="button"
                   aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
                   title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
@@ -150,7 +153,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                     <path d="M12 15v-6M9 12l3 3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                   <span className="hidden md:block text-xs font-medium">
-                    {locale === 'en' ? 'Export' : 'تحميل'}
+                    {locale === 'en' ? 'Receipt' : 'الفاتورة'}
                   </span>
                 </button>
               </div>
@@ -168,7 +171,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
           {/* Export PDF Button */}
           <button
             onClick={handlePreview}
-            className="flex items-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
             type="button"
             aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
             title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
@@ -179,7 +182,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
               <path d="M12 15v-6M9 12l3 3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="hidden md:block text-xs font-medium">
-              {locale === 'en' ? 'Export' : 'تحميل'}
+              {locale === 'en' ? 'Receipt' : 'الفاتورة'}
             </span>
           </button>
         </div>

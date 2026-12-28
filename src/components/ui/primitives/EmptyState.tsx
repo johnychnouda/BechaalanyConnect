@@ -20,10 +20,12 @@ interface EmptyStateProps {
     onClick?: () => void;
     variant?: ButtonProps["variant"];
   };
+  /** Anything else that helps, under the main action. */
+  children?: React.ReactNode;
   className?: string;
 }
 
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, children, className }: EmptyStateProps) {
   return (
     <div className={clsx("flex flex-col items-center justify-center text-center py-8 px-4 gap-2", className)}>
       {icon && (
@@ -33,7 +35,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
       )}
       <p className="font-medium text-app-black dark:text-white">{title}</p>
       {description && (
-        <p className="text-sm text-neutral-400 dark:text-gray-400 max-w-sm">{description}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300 max-w-sm">{description}</p>
       )}
       {action && (
         <div className="mt-3">
@@ -48,6 +50,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
           )}
         </div>
       )}
+      {children}
     </div>
   );
 }

@@ -31,6 +31,7 @@ export default function NavigationMenu({ className, isMobile, setIsMobileMenuOpe
           key={index}
           href={item.slug.startsWith('/') ? item.slug : `/${item.slug}`}
           className={clsx(
+            isMobile && "min-h-[44px]",
             "cursor-pointer font-semibold hover:text-app-red flex items-center gap-0.5 sm:gap-1.5 whitespace-nowrap",
             pathname === item.slug && "text-app-red",
           )}

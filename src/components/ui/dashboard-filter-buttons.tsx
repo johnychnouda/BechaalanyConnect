@@ -37,8 +37,8 @@ export default function DashboardFilterButton({
       case 'all':
       default:
         return {
-          active: 'bg-[rgba(7,7,7,0.2)] text-[#070707]',
-          hover: 'hover:bg-[rgba(7,7,7,0.2)] hover:text-[#070707]',
+          active: 'bg-[#070707] border border-[#070707] text-white dark:bg-white dark:border-white dark:text-[#070707]',
+          hover: '',
           default: 'border border-[#070707]'
         };
     }
@@ -50,14 +50,15 @@ export default function DashboardFilterButton({
     <button
       onClick={onClick}
       className={clsx(
-        'flex flex-row items-center p-2 px-3 gap-[10px] h-[35px] rounded-[50.5px]',
-        'font-["Roboto"] font-normal text-sm leading-4 text-[#070707] dark:text-white',
-        isActive ? styles.active : styles.default,
+        'flex shrink-0 flex-row items-center justify-center whitespace-nowrap px-4 gap-[10px] min-h-[44px] rounded-[50.5px]',
+        'font-normal text-sm leading-4',
+        isActive ? styles.active : ['text-[#070707] dark:text-white dark:border-gray-500', styles.default],
         styles.hover,
         'transition-all duration-200',
         className
       )}
       type="button"
+      aria-pressed={isActive}
     >
       {icon && (
         <div className="flex items-center justify-center w-[19px] h-[19px]">
@@ -160,7 +161,7 @@ export function DashboardFilterButtonGroup({
   ];
 
   return (
-    <div className={clsx('flex flex-row items-start p-0 gap-4 w-[576px] h-[35px]', className)}>
+    <div className={clsx('flex w-full flex-row items-start gap-3 overflow-x-auto p-0.5', className)}>
       {filters.map((filter) => (
         <DashboardFilterButton
           key={filter.key}

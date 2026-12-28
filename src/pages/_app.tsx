@@ -2,7 +2,7 @@
 import "@/styles/globals.css";
 import { ThemeProvider } from "next-themes";
 import type { AppProps } from "next/app";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "next-auth/react";
 import clsx from "clsx";
@@ -17,7 +17,7 @@ import FallbackTheme from "@/components/ui/fallback-theme";
 import { GlobalProvider } from "@/context/GlobalContext";
 import CreditNotificationProvider from "@/components/providers/CreditNotificationProvider";
 import { useRouter } from 'next/router';
-import PageLoader from '@/components/ui/PageLoader';
+import RouteProgress from '@/components/ui/route-progress';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { clearSessionTokens, hasMultipleSessionTokens, logSessionTokens } from '@/utils/clear-session-tokens';
@@ -56,7 +56,6 @@ export default function App({
   }), [generalData, locale]);
 
   const nextRouter = useRouter();
-  const [loading, setLoading] = useState(false);
 
   // Development-only session token cleanup
   useEffect(() => {
@@ -86,32 +85,6 @@ export default function App({
     document.documentElement.lang = activeLocale;
     document.documentElement.dir = activeLocale === 'ar' ? 'rtl' : 'ltr';
   }, [nextRouter.locale]);
-
-  useEffect(() => {
-    const handleStart = () => setLoading(true);
-    const handleStop = () => setLoading(false);
-
-    nextRouter.events.on('routeChangeStart', handleStart);
-    nextRouter.events.on('routeChangeComplete', handleStop);
-    nextRouter.events.on('routeChangeError', handleStop);
-
-    return () => {
-      nextRouter.events.off('routeChangeStart', handleStart);
-      nextRouter.events.off('routeChangeComplete', handleStop);
-      nextRouter.events.off('routeChangeError', handleStop);
-    };
-  }, [nextRouter]);
-
-  // Prevent scrolling when loader is active or not hydrated
-  useEffect(() => {
-    if (loading) {
-      document.body.classList.add('overflow-hidden');
-      document.documentElement.classList.add('overflow-hidden');
-    } else {
-      document.body.classList.remove('overflow-hidden');
-      document.documentElement.classList.remove('overflow-hidden');
-    }
-  }, [loading]);
 
   return (
     <SessionProvider
@@ -156,7 +129,7 @@ export default function App({
                                     renders its own <SeoHead> replaces these, tag by tag. */}
                                 <SeoHead />
                                 <FallbackTheme />
-                                {loading && <PageLoader />}
+                                <RouteProgress />
                                 {/* Nothing in the app let a keyboard user jump past the
                                     header/nav straight to content — every page required
                                     tabbing through the same burger/logo/theme/nav/search
@@ -193,9 +166,7 @@ export default function App({
                                       </main>
                                     </Header>
                                   </TopBanner>
-                                  {/* WhatsApp Floating Button */}
-                                  {/* if language is arabic, the button should be on the left 3rem and on small screens 2rem */}
-                                  <WhatsAppButton className="fixed bottom-20 right-6 left-auto rtl:left-6 rtl:right-auto md:right-12 md:left-auto rtl:md:left-12 rtl:md:right-auto lg:bottom-3" />
+                                  <WhatsAppButton />
                                   {/* Footer */}
                                   <Footer />
                                 </div>

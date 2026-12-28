@@ -70,7 +70,7 @@ const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <button
-          className="absolute top-2 right-2 rtl:right-auto rtl:left-2 sm:top-4 sm:right-4 rtl:sm:right-auto rtl:sm:left-4 text-app-red text-xl hover:scale-110 transition-transform rounded-full"
+          className="absolute top-1 end-1 sm:top-2 sm:end-2 flex h-11 w-11 items-center justify-center text-app-red text-2xl hover:bg-app-red/10 rounded-full"
           aria-label={closeLabel}
           onClick={onClose}
           type="button"
@@ -78,7 +78,7 @@ const Modal: React.FC<ModalProps> = ({
           &times;
         </button>
         {title && (
-          <h2 id={titleId} className="text-3xl font-extrabold text-app-red text-center mb-1 tracking-tight">
+          <h2 id={titleId} className="px-8 text-2xl sm:text-3xl font-extrabold text-app-red text-center mb-1 tracking-tight">
             {title}
           </h2>
         )}

@@ -7,19 +7,16 @@ import { Autoplay, Navigation, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
-import WhatsAppChannelButton from "../ui/whatsapp-channel-button";
 import Image from "next/image";
-import { BannerSwiperType, HomepageSettingsType } from "@/types/HomeData.type";
+import { useRouter } from "next/router";
+import { Button } from "@/components/ui/primitives";
+import { BannerSwiperType } from "@/types/HomeData.type";
 
-export default function HomePageHeader({ bannerSwiper, homepageSettings }:
-  {
-    bannerSwiper: BannerSwiperType[],
-    homepageSettings?: HomepageSettingsType | null
-  }) {
-
+export default function HomePageHeader({ bannerSwiper }: { bannerSwiper: BannerSwiperType[] }) {
+  const { locale } = useRouter();
 
   return (
-    <div className="flex flex-col w-full gap-3">
+    <div className="relative w-full">
       <Swiper
         modules={[Autoplay, Navigation, Pagination]}
         spaceBetween={0}
@@ -38,16 +35,17 @@ export default function HomePageHeader({ bannerSwiper, homepageSettings }:
         className="w-full"
       >
         {bannerSwiper.map((banner, index) => (
-          <SwiperSlide key={index}>
+          <SwiperSlide key={index} className="!h-auto">
             <section
-              className="flex flex-col lg:flex-row relative w-full min-h-[60vh] lg:h-[80vh] overflow-hidden bg-app-off-white dark:bg-app-black"
+              className="flex flex-col lg:flex-row relative w-full h-full min-h-[40vh] lg:min-h-[50vh] overflow-hidden bg-app-off-white dark:bg-app-black"
             >
               <div className="flex flex-col gap-6 md:gap-8 w-full self-center px-4 sm:px-6 md:px-8 lg:px-11 items-start overflow-hidden lg:w-1/2 relative z-10">
-                <div className="flex flex-col py-8 md:py-12 lg:py-16">
+                <div className="flex flex-col pt-8 pb-28">
                   <p className="text-app-black text-[22px] sm:text-[26px] md:text-[32px] font-semibold">
                     {banner.title}
                   </p>
-                  <p className="text-app-red text-[20px] sm:text-[24px] md:text-[32px] font-semibold">
+                  {/* The picture stays light in dark mode, so this red does not follow the theme. */}
+                  <p className="text-[#bf281b] text-[20px] sm:text-[24px] md:text-[32px] font-semibold">
                     {banner.subtitle}
                   </p>
                   {banner.description && (
@@ -75,15 +73,10 @@ export default function HomePageHeader({ bannerSwiper, homepageSettings }:
           </SwiperSlide>
         ))}
       </Swiper>
-      <section className="flex flex-col justify-between items-center px-4 sm:px-6 md:px-8 lg:px-12 py-4 gap-4 text-center lg:flex-row">
-        <p className="text-sm sm:text-base font-bold text-gray-800 dark:text-gray-200">
-          {homepageSettings?.whatsapp_text}
-        </p>
-        <WhatsAppChannelButton
-          href={`https://wa.me/${homepageSettings?.whatsapp_number}`}
-          className="w-full sm:w-auto"
-        />
-      </section>
+      {/* One link over the carousel, not one per slide: hidden slides would be tab stops too. */}
+      <Button href="/categories" size="lg" className="!absolute bottom-10 start-4 sm:start-6 md:start-8 lg:start-11 z-10">
+        {locale === "ar" ? "تصفح المنتجات" : "Browse products"}
+      </Button>
     </div>
   );
 }

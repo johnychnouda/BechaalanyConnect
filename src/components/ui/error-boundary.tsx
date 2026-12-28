@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <h1 className="text-2xl font-bold">
             {isArabic ? 'حدث خطأ غير متوقع' : 'Something went wrong'}
           </h1>
-          <p className="text-neutral-400 dark:text-gray-400 max-w-sm">
+          <p className="text-gray-600 dark:text-gray-300 max-w-sm">
             {isArabic
               ? 'نواجه مشكلة في عرض هذه الصفحة. حاول تحديث الصفحة.'
               : "We're having trouble showing this page. Try refreshing."}

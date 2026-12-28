@@ -1,7 +1,7 @@
 import DashboardLayout from "@/components/ui/dashboard-layout";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import BackButton from "@/components/ui/back-button";
-import { useAuth } from "@/context/AuthContext";
+import Link from "next/link";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { updateUserInfo, fetchCurrentUser, updateUserPassword } from "@/services/api.service";
 import { useLanguage } from "@/hooks/use-language";
@@ -9,299 +9,176 @@ import { toast } from "react-toastify";
 import { isStrongPassword, passwordRuleMessage } from "@/utils/password";
 import { toMessage } from "@/utils/error-message";
 import TwoFactorCard from "@/components/dashboard/two-factor-card";
+import CustomDropdown from "@/components/ui/custom-dropdown";
+import PasswordInput from "@/components/ui/password-input";
+import { Button, ErrorState, FormField, Input, SkeletonRow } from "@/components/ui/primitives";
 
-interface DropdownOption {
-  value: string;
-  label: string;
-}
-
-const CustomDropdown: React.FC<{
-  options: DropdownOption[];
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  className?: string;
-  /** id of the visible label that names this control. */
-  labelId: string;
-}> = ({ options, value, onChange, placeholder, className = "", labelId }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const valueId = `${labelId}-value`;
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectedOption = options.find(opt => opt.value === value);
-
-  // Was a <div onClick> trigger with <div onClick> options — mouse-only, no
-  // ARIA role, no keyboard path — a third divergent implementation of the
-  // same "custom select" pattern already fixed in ui/custom-dropdown.tsx and
-  // the product page's amount dropdown.
-  return (
-    <div className={`relative ${className}`} ref={dropdownRef}>
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-labelledby={`${labelId} ${valueId}`}
-        className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-app-black dark:border-gray-600 rounded-[50.5px] cursor-pointer hover:border-app-red transition-colors duration-200 bg-white dark:bg-gray-800"
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <span id={valueId} className="flex-1 text-start font-normal text-[16px] text-app-black dark:text-white">
-          {selectedOption?.label || placeholder}
-        </span>
-        <span className="pointer-events-none text-app-red">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d={isOpen ? "M5 13L10 8L15 13" : "M5 8L10 13L15 8"}
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      </button>
-      {isOpen && (
-        <div role="listbox" aria-labelledby={labelId} className="absolute z-10 w-full mt-2 bg-white dark:bg-gray-800 border border-app-black dark:border-gray-600 rounded-[25px] shadow-sm max-h-60 overflow-auto">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={option.value === value}
-              className={`w-full text-start px-6 py-3 cursor-pointer transition-colors duration-200 ${option.value === value
-                ? "bg-app-red text-white"
-                : "hover:bg-app-red hover:text-white dark:hover:bg-app-red dark:hover:text-white"
-                } dark:text-white`}
-              onClick={() => {
-                onChange(option.value);
-                setIsOpen(false);
-              }}
-            >
-              <span className="font-normal text-[16px]">
-                {option.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+type ProfileUser = {
+  email?: string | null;
+  username?: string | null;
+  phone_number?: string | number | null;
+  country?: string | null;
+  user_types?: { id?: number } | null;
+  business_name?: string | null;
+  business_location?: string | null;
 };
 
-export default function AccountSettings() {
+type InfoForm = ReturnType<typeof toFormData>;
 
-  const { isRefreshing } = useAuth();
+const EMPTY_SECURITY = { oldPassword: "", newPassword: "", confirmPassword: "" };
+
+/** The profile as the form holds it: all text. Used on load and after a save alike. */
+const toFormData = (user: ProfileUser) => ({
+  username: user.username || "",
+  // The API sends the number as a JSON number.
+  phone: String(user.phone_number ?? ""),
+  country: user.country || "",
+  userType: user.user_types?.id?.toString() || "",
+  storeName: user.business_name || "",
+  storeLocation: user.business_location || "",
+});
+
+/** A value the customer can see but not change here. */
+function ReadOnlyField({ label, value }: { label?: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <dt className="text-sm font-semibold text-app-black dark:text-white">{label}</dt>
+      <dd className="flex min-h-[44px] items-center break-all rounded-full border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-[#1c1c1c] px-4 py-2 text-base text-gray-700 dark:text-gray-300">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+const cardClasses = "rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-6";
+const cardTitleClasses = "text-[22px] font-semibold text-app-red";
+
+export default function AccountSettings() {
   const { generalData, dashboardSettings } = useGlobalContext();
+  const { locale } = useLanguage();
+  const t = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const countries = generalData?.countries || [];
   const userTypes = generalData?.user_types || [];
-  const { locale } = useLanguage();
-  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  const labels = generalData?.logging_page_settings;
+
+  // null until the profile has loaded: a form of empty fields would read as an empty account.
+  const [saved, setSaved] = useState<InfoForm | null>(null);
+  const [form, setForm] = useState<InfoForm | null>(null);
+  const [email, setEmail] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [infoError, setInfoError] = useState<string | null>(null);
+  const [savingInfo, setSavingInfo] = useState(false);
 
-  // Profile data state
-  const [, setProfileData] = useState<unknown>(null);
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [profileError, setProfileError] = useState<string | null>(null);
-
-
-  // Form state for account info
-  const [accountInfo, setAccountInfo] = useState({
-    username: "",
-    phone: "",
-    country: "",
-    userType: "",
-    storeName: "",
-    storeLocation: "",
-  });
-
-  // Original form values to track changes
-  const [originalAccountInfo, setOriginalAccountInfo] = useState({
-    username: "",
-    phone: "",
-    country: "",
-    userType: "",
-    storeName: "",
-    storeLocation: "",
-  });
-
-  // Function to check if form has changes
-  const hasFormChanges = () => {
-    return JSON.stringify(accountInfo) !== JSON.stringify(originalAccountInfo);
+  const applyProfile = (user: ProfileUser) => {
+    const data = toFormData(user);
+    setSaved(data);
+    setForm(data);
+    setEmail(user.email || "");
   };
 
-  // Fetch profile data directly from API on component mount
+  const loadProfile = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const { user } = await fetchCurrentUser(locale);
+      applyProfile(user);
+    } catch (error) {
+      setLoadError(toMessage(error, locale));
+    }
+  }, [locale]);
+
   useEffect(() => {
-    const fetchProfileData = async () => {
-      setIsLoadingProfile(true);
-      setProfileError(null);
+    void loadProfile();
+  }, [loadProfile]);
 
-      try {
-        const freshProfileData = await fetchCurrentUser(locale);
-        setProfileData(freshProfileData);
+  const hasChanges = Boolean(form) && JSON.stringify(form) !== JSON.stringify(saved);
 
-        // Update form state with fresh data
-        const formData = {
-          username: freshProfileData.user.username || "",
-          // The API sends the number as a JSON number.
-          phone: String(freshProfileData.user.phone_number ?? ""),
-          country: freshProfileData.user.country || "",
-          userType: freshProfileData.user.user_types?.id?.toString() || "",
-          storeName: freshProfileData.user.business_name || "",
-          storeLocation: freshProfileData.user.business_location || "",
-        };
-
-        setAccountInfo(formData);
-        setOriginalAccountInfo(formData); // Set original values for change tracking
-
-      } catch {
-        setProfileError(locale === 'en' ? 'Failed to load profile data. Please refresh the page.' : 'فشل تحميل بيانات الحساب. الرجاء تحديث الصفحة.');
-        toast.error(locale === 'en' ? 'Failed to load profile data. Please refresh the page.' : 'فشل تحميل بيانات الحساب. الرجاء تحديث الصفحة.');
-      } finally {
-        setIsLoadingProfile(false);
-      }
-    };
-
-    fetchProfileData();
-  }, [locale]); // Only depend on locale, fetch fresh data every time
-
-  const country = accountInfo.country as keyof typeof countries;
   // Older accounts store the number with its country code, newer ones without it. Showing
   // the code in front of a number that already has one read "+961 9617…".
-  const dialCode = (countries.find(c => c.slug === country)?.code || "").replace(/\D/g, "");
-  const typedPhone = accountInfo.phone.trim();
+  const dialCode = (countries.find(c => c.slug === form?.country)?.code || "").replace(/\D/g, "");
+  const typedPhone = (form?.phone ?? "").trim();
   const phonePrefix = !dialCode || typedPhone.startsWith("+")
     ? ""
     : typedPhone.replace(/\s/g, "").startsWith(dialCode)
     ? "+"
     : `+${dialCode}`;
 
+  const change = (field: keyof InfoForm) => (value: string) =>
+    setForm(current => (current ? { ...current, [field]: value } : current));
 
-  // Account Security state
-  const [security, setSecurity] = useState({
-    oldPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
+  const handleInfoSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form || !hasChanges || savingInfo) return;
 
-  // Show/hide Account Security
-  const [showSecurity, setShowSecurity] = useState(false);
-
-  // Handlers
-  const handleInfoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setAccountInfo(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const handleDropdownChange = (field: string, value: string) => {
-    setAccountInfo(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-  const handleSecurityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSecurity({ ...security, [e.target.name]: e.target.value });
-  };
-
-  const handleInfoSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    // Check if there are any changes
-    if (!hasFormChanges()) {
-      toast.info(locale === 'en' ? 'No changes detected. Please modify the form before saving.' : 'لم يتم التعرف على أي تغييرات. الرجاء تعديل النموذج قبل الحفظ.');
-      return;
-    }
-
-    // Business fields and user type are managed by the admin only and
-    // cannot be changed from the profile
-    const restructuredAccountInfo = {
-      username: accountInfo.username,
-      country: accountInfo.country,
-      phone_number: accountInfo.phone.toString(),
-    }
     setInfoError(null);
+    setSavingInfo(true);
     try {
-      await updateUserInfo(locale, restructuredAccountInfo);
-
-      // Fetch fresh profile data from API
-      const freshProfileData = await fetchCurrentUser(locale);
-      setProfileData(freshProfileData);
-
-      // Update form state with fresh data
-      const updatedFormData = {
-        username: freshProfileData.user.username || "",
-        phone: freshProfileData.user.phone_number || "",
-        country: freshProfileData.user.country || "",
-        userType: freshProfileData.user.user_types?.id?.toString() || "",
-        storeName: freshProfileData.user.business_name || "",
-        storeLocation: freshProfileData.user.business_location || "",
-      };
-
-      setAccountInfo(updatedFormData);
-      setOriginalAccountInfo(updatedFormData); // Update original values after successful save
-
-      toast.success(locale === 'en' ? 'Account data updated successfully!' : 'تم تحديث بيانات الحساب بنجاح!');
-
+      // Business fields and the user type are managed by staff only.
+      await updateUserInfo(locale, {
+        username: form.username,
+        country: form.country,
+        phone_number: form.phone,
+      });
+      setSaved(form);
+      toast.success(t("Your details are saved.", "تم حفظ بياناتك."));
     } catch (error) {
-      console.error("Error saving account info:", error);
       setInfoError(toMessage(error, locale));
-    }
-  };
-
-  async function handleSecuritySubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setChangePasswordError(null);
-    // The same rule as sign-up and reset; the server refuses a weaker one too.
-    if (!isStrongPassword(security.newPassword)) {
-      setChangePasswordError(passwordRuleMessage(locale));
+      setSavingInfo(false);
       return;
     }
-    // Save password logic
-    const restructuredSecurity = {
-      current_password: security.oldPassword,
-      new_password: security.newPassword,
-      new_password_confirmation: security.confirmPassword,
-    }
+    // The server may store the number in another shape. The save itself already worked.
     try {
-      await updateUserPassword(locale, restructuredSecurity);
-      toast.success(locale === 'en' ? 'Password changed!' : 'تم تغيير كلمة المرور!');
-      setShowSecurity(false);
-
-      setSecurity({ oldPassword: "", newPassword: "", confirmPassword: "" });
-
-    } catch (error) {
-      // The message, never the error object: React cannot render an object and the page crashed.
-      setChangePasswordError(toMessage(error, locale));
+      applyProfile((await fetchCurrentUser(locale)).user);
+    } catch {
+      /* the form already shows what was saved */
     }
+    setSavingInfo(false);
+  };
 
-  }
+  const [showSecurity, setShowSecurity] = useState(false);
+  const [security, setSecurity] = useState(EMPTY_SECURITY);
+  const [securityErrors, setSecurityErrors] = useState<Partial<typeof EMPTY_SECURITY> & { form?: string }>({});
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  const handleDiscard = () => {
-    setSecurity({ oldPassword: "", newPassword: "", confirmPassword: "" });
-    setChangePasswordError(null);
+  const handleSecurityChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setSecurity(current => ({ ...current, [name]: value }));
+    setSecurityErrors(current => ({ ...current, [name]: undefined, form: undefined }));
+  };
+
+  const closeSecurity = () => {
+    setSecurity(EMPTY_SECURITY);
+    setSecurityErrors({});
     setShowSecurity(false);
   };
 
-  const handleResetForm = () => {
-    setAccountInfo({ ...originalAccountInfo });
-    setInfoError(null);
-    toast.info(locale === 'en' ? 'Form reset to original values' : 'تم إعادة تعيين النموذج إلى القيم الأصلية');
+  const handleSecuritySubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const errors: Partial<typeof EMPTY_SECURITY> = {};
+    if (!security.oldPassword) errors.oldPassword = t("Enter your current password.", "أدخل كلمة المرور الحالية.");
+    // The same rule as sign-up and reset; the server refuses a weaker one too.
+    if (!isStrongPassword(security.newPassword)) errors.newPassword = passwordRuleMessage(locale);
+    if (security.newPassword !== security.confirmPassword) {
+      errors.confirmPassword = t("The passwords do not match.", "كلمتا المرور غير متطابقتين.");
+    }
+    setSecurityErrors(errors);
+    if (Object.keys(errors).length) return;
+
+    setSavingPassword(true);
+    try {
+      await updateUserPassword(locale, {
+        current_password: security.oldPassword,
+        new_password: security.newPassword,
+        new_password_confirmation: security.confirmPassword,
+      });
+      toast.success(t("Your password is changed.", "تم تغيير كلمة المرور."));
+      closeSecurity();
+    } catch (error) {
+      // The message, never the error object: React cannot render an object and the page crashed.
+      setSecurityErrors({ form: toMessage(error, locale) });
+    } finally {
+      setSavingPassword(false);
+    }
   };
-
-
 
   return (
     <DashboardLayout>
@@ -309,234 +186,145 @@ export default function AccountSettings() {
         <div className="w-fit">
           <BackButton label={generalData?.settings?.back_button_label} href="/account-dashboard" />
         </div>
-        <h1 className="text-app-red font-semibold uppercase mb-8 mt-0 tracking-tight whitespace-nowrap text-[22px] xs:text-[26px] sm:text-[30px] md:text-[36px] lg:text-[40px] xl:text-[42px] leading-tight text-center sm:text-start">
-          {dashboardSettings?.dashboard_page_settings?.account_settings_page_title}
+        <h1 className="text-app-red font-semibold uppercase mb-4 mt-0 tracking-tight text-[22px] xs:text-[26px] sm:text-[30px] md:text-[36px] lg:text-[40px] xl:text-[42px] leading-tight text-center sm:text-start">
+          {dashboardSettings?.dashboard_page_settings?.account_settings_page_title || (locale === "ar" ? "إعدادات الحساب" : "Account settings")}
         </h1>
-        <div className="flex flex-col md:flex-row gap-12">
-          {/* Sidebar (left) is handled by DashboardLayout */}
-          <div className="flex-1 max-w-2xl">
-            {/* Account Info Form */}
-            <div className="relative">
-              {(isRefreshing || isLoadingProfile) && (
-                <div className="absolute inset-0 bg-white/70 dark:bg-black/70 z-10 flex items-center justify-center rounded-lg">
-                  <div className="flex items-center gap-3 bg-white dark:bg-[#232323] px-6 py-3 rounded-full shadow-lg border border-app-red/20">
-                    <span className="text-app-red font-semibold">
-                      {locale === 'ar' ? (isLoadingProfile ? 'جارٍ تحميل بيانات الحساب...' : 'جارٍ تحديث بيانات الحساب...') : isLoadingProfile ? 'Loading account data...' : 'Updating account data...'}
-                    </span>
-                  </div>
-                </div>
-              )}
-              {profileError && (
-                <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <svg className="h-5 w-5 text-red-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                    </svg>
-                    <span className="text-red-700 dark:text-red-400 font-medium">{profileError}</span>
-                  </div>
-                </div>
-              )}
 
-              <form onSubmit={handleInfoSubmit} className="mb-12">
-                <div className="text-[22px] font-semibold text-app-red mb-6">{dashboardSettings?.dashboard_page_settings?.account_info_label}</div>
-                <div className="mb-4">
-                  <label htmlFor="account-username" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.username_placeholder}</label>
-                  <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input id="account-username" name="username" value={accountInfo.username} onChange={handleInfoChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" />
-                  </div>
-                </div>
-                {/* <div className="mb-4">
-                <label className="font-semibold text-[16px] text-[#070707] dark:text-white">Email</label>
-                <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-app-red dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                  <input name="email" value={accountInfo.email} onChange={handleInfoChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="email" />
-                </div>
-              </div> */}
-                {/* Phone Number */}
-                <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <label htmlFor="account-phone" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.phone_number_placeholder}</label>
-                  <div className="flex flex-row rtl:flex-row-reverse rtl:justify-end items-center p-[12px_24px] mt-2 gap-2 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <div className="font-normal text-[16px] text-[#070707] dark:text-white select-none text-start" dir="ltr">{phonePrefix}</div>
-                    <div className="max-w-[calc(100%-70px)]">
-                      <input
-                        id="account-phone"
-                        type="tel"
-                        name="phone"
-                        value={accountInfo.phone}
-                        onChange={handleInfoChange}
-                        className="w-fit font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none text-start"
-                        placeholder={generalData?.logging_page_settings?.phone_number_placeholder}
-                        style={{ direction: 'ltr' }}
-                      />
-                    </div>
-                  </div>
-                </div>
-                {/* Country */}
-                <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <span id="account-country" className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.country_placeholder}</span>
-                  <CustomDropdown
-                    options={countries.map(country => ({
-                      value: country.slug,
-                      label: country.title
-                    }))}
-                    value={accountInfo.country}
-                    onChange={(value) => handleDropdownChange('country', value)}
-                    labelId="account-country"
-                    className="w-full mt-2"
+        <div className="flex max-w-2xl flex-col gap-6">
+          {loadError && !form && <ErrorState message={loadError} onRetry={loadProfile} />}
+
+          {!loadError && !form && (
+            <div className="flex flex-col gap-3" role="status" aria-label={t("Loading your details", "جارٍ تحميل بياناتك")}>
+              <SkeletonRow />
+              <SkeletonRow />
+              <SkeletonRow />
+            </div>
+          )}
+
+          {form && (
+            <form onSubmit={handleInfoSubmit} className={`${cardClasses} flex flex-col gap-4`}>
+              <h2 className={cardTitleClasses}>{dashboardSettings?.dashboard_page_settings?.account_info_label}</h2>
+
+              <FormField label={labels?.username_placeholder}>
+                <Input
+                  name="username"
+                  autoComplete="username"
+                  value={form.username}
+                  onChange={event => change("username")(event.target.value)}
+                />
+              </FormField>
+
+              <FormField label={labels?.phone_number_placeholder}>
+                <div
+                  dir="ltr"
+                  className="flex min-h-[44px] items-center gap-2 rounded-full border border-app-red px-4 py-2 text-app-black focus-within:ring-2 focus-within:ring-app-red dark:text-white"
+                >
+                  <span className="select-none">{phonePrefix}</span>
+                  <input
+                    type="tel"
+                    name="phone"
+                    autoComplete="tel"
+                    value={form.phone}
+                    onChange={event => change("phone")(event.target.value)}
+                    className="w-full min-w-0 bg-transparent text-base outline-none"
                   />
                 </div>
-                {/*
-                  User Type, Store Name and Store Location are READ-ONLY.
+              </FormField>
 
-                  They were editable inputs, but handleInfoSubmit only ever sends
-                  { username, country, phone_number } — SessionController::updateProfile
-                  deliberately excludes the rest, because promoting a user to a business
-                  type grants special pricing and only an admin may do that. So a
-                  customer could change all three, get "Account data updated
-                  successfully!", and find their edits silently discarded.
+              <CustomDropdown
+                label={labels?.country_placeholder || t("Country", "البلد")}
+                options={countries.map(country => ({ value: country.slug, label: country.title }))}
+                value={form.country}
+                onChange={change("country")}
+                placeholder={t("Choose a country", "اختر البلد")}
+              />
 
-                  They are shown (the values are useful) but no longer pretend to be
-                  editable. They must NOT be added to the update endpoint — that would
-                  be a privilege-escalation route.
-                */}
-                <div className="flex flex-col items-start gap-1 w-full mb-4">
-                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.user_type_placeholder}</span>
-                  <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
-                    <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">
-                      {userTypes.find((t) => t.id.toString() === accountInfo.userType.toString())?.title
-                        || (locale === 'ar' ? 'حساب عادي' : 'Standard account')}
-                    </span>
-                  </div>
-                </div>
-                <div className="mb-4">
-                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_name_placeholder}</span>
-                  <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
-                    <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">{accountInfo.storeName || '—'}</span>
-                  </div>
-                </div>
-                <div className="mb-8">
-                  <span className="font-semibold text-[16px] text-[#070707] dark:text-white">{generalData?.logging_page_settings?.store_location_placeholder}</span>
-                  <div className="flex flex-row items-center p-[12px_24px] mt-2 gap-1 w-full border border-[#E0E0E0] dark:border-[#333] rounded-[50.5px] bg-[#F7F7F7] dark:bg-[#1c1c1c]">
-                    <span className="w-full font-normal text-[16px] text-[#6B6B6B] dark:text-[#a0a0a0]">{accountInfo.storeLocation || '—'}</span>
-                  </div>
-                </div>
+              {/*
+                Read-only on purpose. Promoting a customer to a business type grants special
+                prices, and SessionController::updateProfile ignores these fields: they must
+                NOT be added to the update endpoint.
+              */}
+              <dl className="flex flex-col gap-4">
+                <ReadOnlyField label={labels?.email_placeholder || t("Email", "البريد الإلكتروني")} value={email} />
+                <ReadOnlyField
+                  label={labels?.user_type_placeholder}
+                  value={userTypes.find(type => type.id.toString() === form.userType)?.title || t("Standard account", "حساب عادي")}
+                />
+                {form.storeName && <ReadOnlyField label={labels?.store_name_placeholder} value={form.storeName} />}
+                {form.storeLocation && <ReadOnlyField label={labels?.store_location_placeholder} value={form.storeLocation} />}
+              </dl>
 
-                <p className="text-sm text-[#6B6B6B] dark:text-[#a0a0a0] -mt-4 mb-6">
-                  {locale === 'ar'
-                    ? 'لتغيير نوع الحساب أو بيانات المتجر، يرجى التواصل مع الدعم.'
-                    : 'To change your account type or store details, please contact support.'}
-                </p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                {t("To change your email, account type or store details, ", "لتغيير البريد الإلكتروني أو نوع الحساب أو بيانات المتجر، ")}
+                <Link href="/contact-us" className="font-semibold text-app-red underline">
+                  {t("contact support", "تواصل مع الدعم")}
+                </Link>
+                .
+              </p>
 
-                {infoError && (
-                  <div className="text-red-600 dark:text-red-400 text-sm mb-4" role="alert">
-                    {infoError}
-                  </div>
-                )}
+              {infoError && (
+                <p className="text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{infoError}</p>
+              )}
 
-                <div className="flex flex-row flex-nowrap w-full gap-4 overflow-x-auto mb-4">
-                  <button
-                    type="submit"
-                    disabled={!hasFormChanges() || isRefreshing || isLoadingProfile}
-                    className={`rounded-full py-3 font-bold text-lg transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap ${!hasFormChanges() || isRefreshing || isLoadingProfile
-                      ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300 cursor-not-allowed'
-                      : 'bg-app-red text-white hover:bg-white hover:text-app-red hover:border hover:border-app-red'
-                      }`}
-                    style={{ flexShrink: 1, maxWidth: '200px' }}
-                    onClick={handleInfoSubmit}
-                    title={hasFormChanges() ? '' : locale === 'ar' ? 'لا توجد تغييرات للحفظ' : 'No changes to save'}
-                  >
-                    {isRefreshing ? locale === 'en' ? 'SAVING...' : 'جاري التحديث...' : locale === 'en' ? 'SAVE CHANGES' : 'حفظ التغييرات'}
-                  </button>
-
-                  {hasFormChanges() && (
-                    <button
-                      type="button"
-                      onClick={handleResetForm}
-                      disabled={isRefreshing || isLoadingProfile}
-                      className="border-2 border-app-red text-app-red rounded-full py-3 font-bold text-lg hover:bg-app-red hover:text-white transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ flexShrink: 1, maxWidth: '200px' }}
-                      title={locale === 'ar' ? 'إعادة القيم الأصلية' : 'Reset form to original values'}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={!hasChanges} loading={savingInfo}>
+                  {t("Save changes", "حفظ التغييرات")}
+                </Button>
+                {hasChanges && !savingInfo && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setForm(saved);
+                        setInfoError(null);
+                      }}
                     >
-                      {locale === 'en' ? 'RESET' : 'إعادة تعيين'}
-                    </button>
-                  )}
-                </div>
+                      {t("Undo changes", "التراجع عن التغييرات")}
+                    </Button>
+                    <span className="text-sm text-gray-600 dark:text-gray-400" role="status">
+                      {t("You have unsaved changes.", "لديك تغييرات غير محفوظة.")}
+                    </span>
+                  </>
+                )}
+              </div>
+            </form>
+          )}
 
-                <div className="flex flex-row items-center justify-between gap-2 flex-nowrap w-full overflow-x-auto mb-8" style={{ minWidth: 0 }}>
-                  <button
-                    type="button"
-                    className="bg-app-red text-white rounded-full px-6 py-2 font-bold whitespace-nowrap border border-app-red hover:bg-white hover:text-app-red hover:border-app-red transition-colors duration-200 text-base min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0"
-                    style={{ flexShrink: 1, maxWidth: '200px' }}
-                    onClick={() => setShowSecurity(true)}
-                  >
-                    {locale === 'en' ? 'CHANGE PASSWORD' : 'تغيير كلمة المرور'}
-                  </button>
-                </div>
-
-                {/* Form status indicator */}
-                <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                  {hasFormChanges() && (
-                    <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400">
-                      <svg className="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                      </svg>
-                      {locale === 'en' ? 'You have unsaved changes' : 'لديك تغييرات غير محفوظة'}
-                    </div>
-                  )}
-                </div>
-
-              </form>
-            </div>
-            {showSecurity && (
-              <form onSubmit={handleSecuritySubmit} id="security-section">
-                <div className="text-[22px] font-semibold text-app-red mb-6">{locale === 'en' ? 'Account Security' : 'أمان الحساب'}</div>
-                <div className="mb-4">
-                  <label htmlFor="old-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'}</label>
-                  <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input id="old-password" name="oldPassword" value={security.oldPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Old Password' : 'كلمة المرور القديمة'} />
-                  </div>
-                </div>
-                <div className="mb-4">
-                  <label htmlFor="new-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'}</label>
-                  <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input id="new-password" name="newPassword" value={security.newPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'New Password' : 'كلمة المرور الجديدة'} />
-                  </div>
-                </div>
-                <div className="mb-8">
-                  <label htmlFor="confirm-password" className="font-semibold text-[16px] text-[#070707] dark:text-white">{locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'}</label>
-                  <div className="flex flex-row items-center p-[12px_24px] gap-1 w-full border border-[#070707] dark:border-[#444] rounded-[50.5px] bg-white dark:bg-[#232323]">
-                    <input id="confirm-password" name="confirmPassword" value={security.confirmPassword} onChange={handleSecurityChange} className="w-full font-normal text-[16px] text-[#070707] dark:text-white bg-transparent border-none outline-none" type="password" placeholder={locale === 'en' ? 'Confirm New Password' : 'تأكيد كلمة المرور الجديدة'} />
-                  </div>
-                </div>
-                {
-                  changePasswordError && (
-                    <div className="text-red-600 dark:text-red-400 text-sm mb-4" role="alert">
-                      {changePasswordError}
-                    </div>
-                  )
-                }
-                <div className="flex flex-row flex-nowrap w-full gap-4 overflow-x-auto">
-                  <button
-                    type="submit"
-                    className="bg-app-red text-white rounded-full py-3 font-bold text-lg border border-app-red hover:bg-white hover:text-app-red hover:border hover:border-app-red transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap"
-                    style={{ flexShrink: 1, maxWidth: '200px' }}
-                  >
-                    {locale === 'en' ? 'SAVE PASSWORD' : 'حفظ كلمة المرور'}
-                  </button>
-                  <button
-                    type="button"
-                    className="border-2 border-app-red text-app-red rounded-full py-3 font-bold text-lg hover:bg-app-red hover:text-white transition-colors duration-200 min-[320px]:text-sm min-[320px]:px-3 min-[320px]:py-1.5 min-w-0 whitespace-nowrap"
-                    style={{ flexShrink: 1, maxWidth: '200px' }}
-                    onClick={handleDiscard}
-                  >
-                    {locale === 'en' ? 'DISCARD CHANGES' : 'تجاهل التغييرات'}
-                  </button>
+          <section className={`${cardClasses} flex flex-col gap-4`} aria-labelledby="password-card-title">
+            <h2 id="password-card-title" className={cardTitleClasses}>{t("Password", "كلمة المرور")}</h2>
+            {!showSecurity ? (
+              <Button variant="outline" className="w-fit" onClick={() => setShowSecurity(true)}>
+                {t("Change password", "تغيير كلمة المرور")}
+              </Button>
+            ) : (
+              <form onSubmit={handleSecuritySubmit} className="flex flex-col gap-4" noValidate>
+                <FormField label={t("Current password", "كلمة المرور الحالية")} error={securityErrors.oldPassword}>
+                  <PasswordInput name="oldPassword" autoFocus autoComplete="current-password" value={security.oldPassword} onChange={handleSecurityChange} />
+                </FormField>
+                <FormField
+                  label={t("New password", "كلمة المرور الجديدة")}
+                  hint={passwordRuleMessage(locale)}
+                  error={securityErrors.newPassword}
+                >
+                  <PasswordInput name="newPassword" autoComplete="new-password" value={security.newPassword} onChange={handleSecurityChange} />
+                </FormField>
+                <FormField label={t("Confirm new password", "تأكيد كلمة المرور الجديدة")} error={securityErrors.confirmPassword}>
+                  <PasswordInput name="confirmPassword" autoComplete="new-password" value={security.confirmPassword} onChange={handleSecurityChange} />
+                </FormField>
+                {securityErrors.form && (
+                  <p className="text-sm font-semibold text-red-600 dark:text-red-400" role="alert">{securityErrors.form}</p>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  <Button type="submit" loading={savingPassword}>{t("Save password", "حفظ كلمة المرور")}</Button>
+                  <Button variant="outline" onClick={closeSecurity} disabled={savingPassword}>{t("Cancel", "إلغاء")}</Button>
                 </div>
               </form>
             )}
-            <TwoFactorCard />
-          </div>
+          </section>
+
+          <TwoFactorCard />
         </div>
       </div>
     </DashboardLayout>
   );
-} 
+}
