@@ -1,22 +1,11 @@
 import React from 'react';
+import clsx from 'clsx';
 import { SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 import { useLanguage } from '@/hooks/use-language';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
-/**
- * Replaced a 212-line CodePen-style toggle (~160 lines of styled-components CSS)
- * that declared `:root { --hue; --bg; --fg; ... }` *inside* the styled-component.
- * styled-components nests every selector under the generated component class
- * unless it's a global style, so that rule compiled to `.sc-xxxx :root { ... }`
- * — a selector that can never match anything, since :root (the <html> element)
- * is never a descendant of a <div>. `.container`'s `background-color: var(--bg)`
- * and `color: var(--fg)` therefore always resolved to nothing.
- *
- * This is a plain icon button using the app's real color tokens instead of an
- * isolated CSS-variable system of its own, consistent with `icon-button.tsx`'s
- * sizing and the header's other icon controls.
- */
-const ThemeSwitcher = () => {
+/** `onRed`: in the red bar at the top, which is lower and needs white. */
+const ThemeSwitcher = ({ onRed = false }: { onRed?: boolean }) => {
   const { isRTL } = useLanguage();
   const { theme, setTheme } = useAppTheme();
   const isDark = theme === 'dark';
@@ -30,7 +19,12 @@ const ThemeSwitcher = () => {
       aria-checked={isDark}
       aria-label={isRTL ? 'الوضع الداكن' : 'Dark mode'}
       onClick={toggleTheme}
-      className="press flex items-center justify-center h-[44px] w-[44px] shrink-0 rounded-full text-app-red hover:bg-app-red/10"
+      className={clsx(
+        'press flex shrink-0 items-center justify-center rounded-full',
+        onRed
+          ? 'h-[36px] w-[36px] text-app-white hover:bg-white/15 focus-visible:outline-white'
+          : 'h-[44px] w-[44px] text-app-black hover:bg-gray-100 dark:text-white dark:hover:bg-white/10'
+      )}
     >
       {isDark ? (
         <SunIcon className="w-5 h-5" aria-hidden="true" />

@@ -7,6 +7,7 @@ import { clearSessionCache, setSessionReplacedHandler, setSigningOut } from '@/u
 import { useAppSession } from '@/hooks/use-session';
 import { useLanguage } from '@/hooks/use-language';
 import { useCreditsStore } from '@/store/credits.store';
+import { useBalanceVisibility } from '@/store/balance-visibility.store';
 import { useNotificationStore } from '@/store/notification.store';
 import { creditsService } from '@/services/credits.service';
 import { fetchCurrentUser } from '@/services/api.service';
@@ -101,6 +102,8 @@ interface AuthContextType {
    *  currently failing. Never gate an affordability check on the balance
    *  itself while this isn't 'known' — the store's balance starts at 0. */
   balanceStatus: 'unknown' | 'known' | 'error';
+  /** A balance has been read, even if the latest refresh failed. For showing it, not for deciding a purchase. */
+  hasBalance: boolean;
   login: (email: string, password: string, lang?: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
@@ -153,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     USER_QUERY_KEYS.forEach((key) => queryClient.removeQueries({ queryKey: [key] }));
     useNotificationStore.getState().setNotifications([]);
     setBalance(0);
+    useBalanceVisibility.getState().forget();
   }, [queryClient, setBalance]);
 
   useEffect(() => {
@@ -177,7 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // credits_balance is a MySQL DECIMAL column with no ->decimal()/->float() cast on
     // the backend model, so Eloquent (via PDO) serialises it as a JSON string
     // ("39.24"), not a number, even though every type in this file claims `number`.
-    // Fed straight into the credits store, that string reached BlurredPrice's
+    // Fed straight into the credits store, that string reached the header's
     // price.toFixed(2) and threw for every signed-in user with a balance, which
     // crash-looped the header component that wraps every page. Coerced once here,
     // at the single point the balance enters app state.
@@ -311,6 +315,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isAdmin,
       isApproved,
       balanceStatus,
+      hasBalance: Boolean(profile),
       login,
       loginWithGoogle, 
       logout, 

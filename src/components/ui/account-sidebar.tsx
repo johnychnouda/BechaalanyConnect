@@ -22,7 +22,7 @@ export default function AccountSidebar({ menuItems, logoutButton }: { menuItems:
     label: item.title,
     icon: <Image src={item.full_path.icon} alt="" width={20} height={20} unoptimized className="h-5 w-5 dark:brightness-0 dark:invert" />,
   }));
-  // Added here because a phone's header has no bell.
+  // Added here because a phone's header has no bell of its own.
   if (links.length > 0 && !links.some((link) => link.href === `${HOME}/notifications`)) {
     links.push({ href: `${HOME}/notifications`, label: isArabic ? "الإشعارات" : "Notifications", icon: <BellIcon className="h-5 w-5" aria-hidden="true" /> });
   }
@@ -57,7 +57,7 @@ export default function AccountSidebar({ menuItems, logoutButton }: { menuItems:
           );
         })}
       </ul>
-      {/* Smaller screens use the header's own log out button. */}
+      {/* Smaller screens have Log out in the menu. */}
       <button
         type="button"
         onClick={logout}

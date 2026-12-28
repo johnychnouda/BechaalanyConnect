@@ -1,9 +1,9 @@
 const SMALL_WORDS = new Set(["AND", "OR", "OF", "FOR", "THE"]);
 
 /**
- * "MOVIE STREAMING" as "Movie Streaming", for headings only. Short words are left alone,
+ * "MOVIE STREAMING" as "Movie Streaming", for headings and the menu. Short words are left alone,
  * since most are abbreviations (AI, VPN), and so is a title that is not all capitals.
- * A category may have no title in one language: that gives an empty heading, not an error.
+ * A category or menu item may have no title in one language: that gives an empty heading, not an error.
  */
 export function calmTitle(title: string | null | undefined): string {
   if (!title) return "";
