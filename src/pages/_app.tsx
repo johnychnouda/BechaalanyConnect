@@ -22,7 +22,7 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { clearSessionTokens, hasMultipleSessionTokens, logSessionTokens } from '@/utils/clear-session-tokens';
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { inter, notoSansArabic } from "@/lib/fonts";
+import { inter, notoSansArabic, notoSansArabicLatin } from "@/lib/fonts";
 import SeoHead from "@/components/ui/SeoHead";
 import ErrorBoundary from "@/components/ui/error-boundary";
 
@@ -123,6 +123,7 @@ export default function App({
                                   :root {
                                     --font-inter: ${inter.style.fontFamily};
                                     --font-arabic: ${notoSansArabic.style.fontFamily};
+                                    --font-arabic-latin: ${notoSansArabicLatin.style.fontFamily};
                                   }
                                 `}</style>
                                 {/* Title, canonical and hreflang for every page. A page that
@@ -152,7 +153,7 @@ export default function App({
                                     tailwind.config.js reference them, and globals.css
                                     switches which one `body` uses based on the `dir`
                                     attribute already set on <html>. */}
-                                <div className={clsx("min-h-screen flex flex-col", inter.variable, notoSansArabic.variable)}>
+                                <div className={clsx("min-h-screen flex flex-col", inter.variable, notoSansArabic.variable, notoSansArabicLatin.variable)}>
                                   <VerificationPendingBanner />
                                   <TopBanner>
                                     <Header>

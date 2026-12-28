@@ -1,28 +1,35 @@
-import { Inter, Noto_Sans_Arabic } from 'next/font/google';
+import localFont from 'next/font/local';
 
 /**
- * Self-hosted via next/font instead of the render-blocking Google Fonts <link> that
- * used to live in _document.tsx — and unlike that link, this one is actually applied:
- * previously Inter was downloaded on every page load and never referenced by any
- * `font-family`, while `font-['Roboto']` (82 call sites) and `font-roboto` /
- * `font-nunito` (9 more) named a font that was never loaded and isn't defined in the
- * Tailwind config, so every page rendered in the browser's default sans-serif.
+ * The fonts are files in this project (src/fonts, with their licences). They used to be downloaded
+ * from Google during every build, and a deployment failed when Google answered with an address that
+ * next/font/google cannot read. Nothing is fetched from Google now, at build time or by visitors.
  *
- * Each font exposes a CSS variable (`--font-inter` / `--font-arabic`) consumed by
- * `fontFamily.sans` / `fontFamily.arabic` in tailwind.config.js. The variables are
- * put on <main> in _app.tsx; globals.css switches between them based on the `dir`
- * attribute _document.tsx already sets on <html>.
+ * Each file is Google's own subset and holds every weight. The CSS variables are put on <main> in
+ * _app.tsx and used by `fontFamily` in tailwind.config.js; globals.css switches to the Arabic ones
+ * on the `dir` attribute _document.tsx sets on <html>.
  */
-export const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+export const inter = localFont({
+  src: '../fonts/inter-latin.woff2',
+  weight: '400 700',
   variable: '--font-inter',
   display: 'swap',
 });
 
-export const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ['arabic'],
-  weight: ['400', '500', '600', '700'],
+export const notoSansArabic = localFont({
+  src: '../fonts/noto-sans-arabic.woff2',
+  weight: '400 700',
   variable: '--font-arabic',
   display: 'swap',
+  // The fallback would come before the Latin letters below and replace them.
+  adjustFontFallback: false,
+});
+
+/** English names and prices on Arabic pages: Google keeps these letters in a second file. */
+export const notoSansArabicLatin = localFont({
+  src: '../fonts/noto-sans-arabic-latin.woff2',
+  weight: '400 700',
+  variable: '--font-arabic-latin',
+  display: 'swap',
+  preload: false,
 });
