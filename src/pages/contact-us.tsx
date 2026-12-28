@@ -1,10 +1,12 @@
+import ContactLines from "@/components/ui/contact-lines";
+import ImageWithFallback from "@/components/ui/image-with-fallback";
+import PageTitle from "@/components/ui/page-title";
+import SocialLinks from "@/components/ui/social-links";
+import { WhatsappWhiteIcon } from "@/assets/icons/whatsapp-white.icon";
 import SafeHtml from '@/components/ui/safe-html';
-import { safeUrl } from '@/utils/safe-url';
 import { toMessage } from '@/utils/error-message';
 import React, { useEffect, useState } from "react";
 import SeoHead from "@/components/ui/SeoHead";
-import Image from "next/image";
-import Link from "next/link";
 import BackButton from "@/components/ui/back-button";
 import { ContactUsDataType } from "@/types/ContactPageData.type";
 import { fetchContactUsData } from "@/services/api.service";
@@ -41,6 +43,10 @@ export default function ContactUs() {
       });
   }, [router.locale, attempt]);
 
+  const setting = contactUsData?.contact_page_setting;
+  const isArabic = router.locale === 'ar';
+  const whatsapp = String(generalData?.settings?.whatsapp_number ?? '').replace(/\D/g, '');
+
   return (
     <>
       <SeoHead seo={contactUsData?.seo} />
@@ -51,75 +57,47 @@ export default function ContactUs() {
           </div>
         )
         :
-        <div className="min-h-screen flex flex-col">
-          {/* Main content - with flex-grow to push footer down */}
-          <div className="flex-grow">
-            <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
-              <div className="mb-6">
-                <BackButton label={generalData?.settings.back_button_label} />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                {/* Left column - Form section */}
-                <div className="bg-white dark:bg-[#232323] rounded-lg p-8 shadow-md dark:text-white">
-                  <h1 className="text-3xl font-bold text-app-red mb-4">
-                    {contactUsData?.contact_page_setting.title}
-                  </h1>
-                  <SafeHtml className="text-gray-700 dark:text-white mb-6" html={contactUsData?.contact_page_setting.description} />
+        <div className="container mx-auto px-4 py-6 md:px-6 md:py-12 lg:px-8">
+          <div className="mb-6">
+            <BackButton label={generalData?.settings.back_button_label} />
+          </div>
+          <PageTitle className="mb-6">{setting?.title}</PageTitle>
+          <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-12">
+            {/* First, because a WhatsApp message is the fastest way to an answer. */}
+            <div className="flex min-w-0 flex-col gap-6">
+              <section>
+                <h2 className="mb-3 text-xl font-bold text-app-black dark:text-white">{setting?.contact_title || (isArabic ? 'معلومات التواصل' : 'Contact details')}</h2>
+                {whatsapp && (
+                  <a
+                    href={`https://wa.me/${whatsapp}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="press mb-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-app-whatsapp-green px-5 font-semibold text-white hover:brightness-90"
+                  >
+                    <span className="flex h-5 w-5 items-center" aria-hidden="true"><WhatsappWhiteIcon /></span>
+                    {isArabic ? 'راسلنا على واتساب' : 'Message us on WhatsApp'}
+                  </a>
+                )}
+                <ContactLines phone={contactUsData?.contact_details.phone_number} email={contactUsData?.contact_details.email} />
+              </section>
 
-                  <ContactForm contactUsData={contactUsData} />
+              <section>
+                <h2 className="mb-1 text-xl font-bold text-app-black dark:text-white">{setting?.follow_us_title || (isArabic ? 'تابعنا' : 'Follow us')}</h2>
+                <SocialLinks />
+              </section>
+
+              {/* Decoration, so phones skip it: a hidden lazy picture is not downloaded. */}
+              {setting?.full_path.image && (
+                <div className="relative hidden aspect-[5/4] w-full overflow-hidden rounded-xl md:block">
+                  <ImageWithFallback src={setting.full_path.image} alt="" fill sizes="40vw" className="object-cover" />
                 </div>
-
-                {/* Right column - Contact details and image */}
-                <div className="bg-gray-100 dark:bg-[#232323] rounded-lg p-8 dark:text-white">
-                  <h2 className="text-3xl font-bold text-app-red mb-6">{contactUsData?.contact_page_setting.contact_title || (router.locale === 'ar' ? 'معلومات التواصل' : 'Contact Details')}</h2>
-
-                  <div className="mb-6">
-                    <div className="flex items-center">
-                      <div className="text-app-red mr-3 rtl:mr-0 rtl:ml-3">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 rtl:rotate-y-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                        </svg>
-                      </div>
-
-                      <a href={`tel:+${contactUsData?.contact_details.phone_number}`} className="flex min-h-[44px] items-center text-[14px] sm:text-[16px] md:text-[18px] font-medium break-all hover:text-app-red">
-                        <bdi dir="ltr">+{contactUsData?.contact_details.phone_number}</bdi>
-                      </a>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="text-app-red mr-3 rtl:mr-0 rtl:ml-3">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                        </svg>
-                      </div>
-                      <a href={`mailto:${contactUsData?.contact_details.email}`} className="flex min-h-[44px] items-center text-[14px] sm:text-[16px] md:text-[18px] font-medium break-all hover:text-app-red">
-                        {contactUsData?.contact_details.email}
-                      </a>
-                    </div>
-                  </div>
-
-                  <h2 className="text-3xl font-bold text-app-red mb-4">{contactUsData?.contact_page_setting.follow_us_title || (router.locale === 'ar' ? 'تابعنا' : 'Follow Us')}</h2>
-                  <div className="flex flex-wrap gap-1 mb-8">
-                    {generalData?.social_links.map((social, index) => (
-                      <Link href={safeUrl(social.url)} target="_blank" key={index} aria-label={social.title} className="flex h-11 w-11 items-center justify-center text-app-red hover:opacity-80">
-                        <Image src={social.full_path.about_icons} alt="" width={25} height={25} />
-                      </Link>
-                    ))}
-                  </div>
-
-                  {/* Customer service image */}
-                  <div className="mt-8 mx-auto flex justify-center">
-                    {contactUsData?.contact_page_setting.full_path.image && <Image
-                      src={contactUsData.contact_page_setting.full_path.image}
-                      alt=""
-                      width={500}
-                      height={400}
-                      className="rounded-lg"
-                    />}
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
+
+            <section className="min-w-0 self-start rounded-xl border border-gray-200 p-5 dark:border-gray-700 sm:p-8">
+              <SafeHtml className="mb-6 text-gray-700 dark:text-white" html={setting?.description} />
+              <ContactForm contactUsData={contactUsData} />
+            </section>
           </div>
         </div>
       }

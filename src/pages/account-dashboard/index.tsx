@@ -1,12 +1,12 @@
 import React, { useState, useMemo } from "react";
 import DashboardLayout from "@/components/ui/dashboard-layout";
-import TransactionFilter, { type DateRange } from "@/components/general/TransactionFilter";
+import TransactionFilter, { type ActivityFilter, type DateRange } from "@/components/general/TransactionFilter";
 import { formatDate } from "@/utils/date";
 import Link from "next/link";
 import { Button } from "@/components/ui/primitives/Button";
 import { Skeleton, SkeletonRow } from "@/components/ui/primitives/Skeleton";
 
-import BackButton from "@/components/ui/back-button";
+import PageTitle from "@/components/ui/page-title";
 import LoadMore from "@/components/dashboard/loadMore";
 import { fetchAccountActivity, fetchCurrentUser } from "@/services/api.service";
 import { useQuery } from "@tanstack/react-query";
@@ -67,7 +67,7 @@ export default function AccountDashboard() {
     networkMode: 'always',
   });
 
-  const [activeFilter, setActiveFilter] = useState("all");
+  const [activeFilter, setActiveFilter] = useState<ActivityFilter>('all');
   const [displayedItemsCount, setDisplayedItemsCount] = useState(ITEMS_PER_PAGE);
   const [dateFilter, setDateFilter] = useState<DateRange>({ from: null, to: null });
 
@@ -103,7 +103,7 @@ export default function AccountDashboard() {
     setDisplayedItemsCount(ITEMS_PER_PAGE);
   };
 
-  const handleFilterChange = (filter: string) => {
+  const handleFilterChange = (filter: ActivityFilter) => {
     setActiveFilter(filter);
     setDisplayedItemsCount(ITEMS_PER_PAGE);
   };
@@ -136,68 +136,48 @@ export default function AccountDashboard() {
   }, [filteredItems, displayedItemsCount]);
 
   const labels = dashboardSettings?.dashboard_page_settings;
-  const summary = [
-    { key: 'balance', label: labels?.balance_label, value: profileData?.credits_balance, tone: STATUS_TEXT.done },
-    { key: 'purchases', label: labels?.total_purchases_label, value: profileData?.total_purchases, tone: 'text-app-red' },
-    { key: 'received', label: labels?.received_amount_label, value: profileData?.received_amount, tone: STATUS_TEXT.done },
+  const totals = [
+    { key: 'purchases', label: labels?.total_purchases_label, value: profileData?.total_purchases },
+    { key: 'received', label: labels?.received_amount_label, value: profileData?.received_amount },
   ];
+  const money = (value?: string | number) =>
+    isLoadingProfile ? (
+      <Skeleton className="h-7 w-24" />
+    ) : isProfileError || !profileData ? (
+      locale === 'ar' ? 'غير متاح' : 'Not available'
+    ) : (
+      <bdi>{formatPrice(value)}</bdi>
+    );
+  const hasActivity = orders.length + payments.length > 0;
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 md:gap-14">
-        <div className="w-fit mb-2">
-          <BackButton href="/" label={dashboardSettings?.dashboard_page_settings.homepage_button_label} />
-        </div>
-        {/* Content */}
-        <>
-          {/* Page Title & User Info */}
-          <div className="flex flex-col items-start gap-1 relative">
-            {/* Loading overlay for profile section */}
-
-            <div className="flex flex-row items-center gap-2 flex-wrap">
-              <h1 className="uppercase font-semibold text-2xl md:text-[36px] leading-tight text-app-red tracking-tight break-all">
-                {profileData?.username || (locale === 'ar' ? 'حسابي' : 'My account')}
-              </h1>
-            </div>
-            {/* Hide badge if user is not a business */}
-            {
-              (profileData?.user_types?.slug) && (
-                <div className="flex flex-row items-center gap-2">
-                  {/* VIP badge */}
-                  <span className="flex flex-row justify-center items-center border border-app-red rounded-[20px] px-2 py-1 gap-1">
-                    <span className="font-nunito font-medium text-[12px] leading-[16px] text-black dark:text-white">
-                      {profileData?.user_types?.slug || ''}
-                    </span>
-                    <svg width="11" height="12" viewBox="0 0 11 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M3.02494 2.01245C2.95107 2.01249 2.87857 2.03237 2.815 2.07C2.75144 2.10764 2.69915 2.16165 2.66359 2.2264L1.15109 4.9764C1.11123 5.04894 1.09411 5.13178 1.10196 5.21418C1.1098 5.29657 1.14225 5.3747 1.19509 5.4384L5.18259 10.2509C5.2213 10.2976 5.26983 10.3352 5.32473 10.361C5.37963 10.3868 5.43955 10.4002 5.50021 10.4002C5.56088 10.4002 5.6208 10.3868 5.6757 10.361C5.7306 10.3352 5.77913 10.2976 5.81784 10.2509L9.80534 5.4384C9.85818 5.3747 9.89063 5.29657 9.89847 5.21418C9.90632 5.13178 9.8892 5.04894 9.84934 4.9764L8.33684 2.2264C8.30124 2.16157 8.24886 2.1075 8.18519 2.06986C8.12152 2.03222 8.0489 2.01239 7.97494 2.01245H3.02494ZM2.28574 4.62495L3.26859 2.83745H4.09359L3.46769 4.62495H2.28574ZM3.37914 5.44995L4.44009 8.06135L2.27584 5.44995H3.37914ZM5.49389 8.4645L4.26959 5.44995H6.68189L5.49389 8.4645ZM4.34219 4.62495L4.96754 2.83745H6.03729L6.69564 4.62495H4.34219ZM7.57509 4.62495L6.91674 2.83745H7.73074L8.71414 4.62495H7.57509ZM7.56849 5.44995H8.72349L6.52074 8.10865L7.56849 5.44995Z" fill="#E73828" />
-                    </svg>
-                  </span>
-                  <span className="font-nunito font-medium text-base md:text-[16px] leading-[22px] text-[#070707] dark:text-white">
-                    {profileData?.user_types?.title || 'Wholesale Account'}
-                  </span>
-                </div>
-              )
-            }
+      <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <PageTitle className="min-w-0">
+              <bdi>{profileData?.username || (locale === 'ar' ? 'حسابي' : 'My account')}</bdi>
+            </PageTitle>
+            {profileData?.user_types?.slug && (
+              <span className="rounded-full border border-gray-400 px-3 py-1 text-sm text-app-black dark:border-gray-500 dark:text-white">
+                {profileData.user_types.title || 'Wholesale Account'}
+              </span>
+            )}
           </div>
 
-          {/* Summary: the balance across the top on phones, the two totals side by side under it */}
-          <div className="flex w-full flex-col gap-4">
-            <dl className="grid w-full grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-              {summary.map((card, i) => (
-                <div
-                  key={card.key}
-                  className={`flex min-h-[88px] flex-col justify-center gap-2 rounded-[10px] bg-[rgba(7,7,7,0.1)] p-4 dark:bg-[rgba(255,255,255,0.1)] ${i === 0 ? 'col-span-2 lg:col-span-1' : ''}`}
-                >
-                  <dt className="font-semibold text-sm sm:text-base leading-tight text-[#070707] dark:text-white">{card.label}</dt>
-                  <dd className={`font-semibold text-xl md:text-2xl leading-tight break-words ${isProfileError ? 'text-gray-700 dark:text-gray-200' : card.tone}`}>
-                    {isLoadingProfile ? (
-                      <Skeleton className="h-7 w-24" />
-                    ) : isProfileError || !profileData ? (
-                      locale === 'ar' ? 'غير متاح' : 'Not available'
-                    ) : (
-                      <bdi>{formatPrice(card.value)}</bdi>
-                    )}
-                  </dd>
+          {/* What the customer can spend and how to add to it, then the two totals. */}
+          <div className="flex w-full flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-gray-100 p-4 dark:bg-white/5 sm:p-6">
+              <dl>
+                <dt className="font-semibold text-app-black dark:text-white">{labels?.balance_label}</dt>
+                <dd className="mt-1 break-words text-[2rem] font-bold leading-tight text-app-black dark:text-white">{money(profileData?.credits_balance)}</dd>
+              </dl>
+              <Button href="/account-dashboard/add-credits" size="lg">{locale === 'ar' ? 'إضافة رصيد' : 'Add credits'}</Button>
+            </div>
+            <dl className="grid fit-cols-2 gap-3">
+              {totals.map((total) => (
+                <div key={total.key} className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                  <dt className="text-sm text-gray-700 dark:text-gray-200">{total.label}</dt>
+                  <dd className="mt-1 break-words text-lg font-semibold text-app-black dark:text-white">{money(total.value)}</dd>
                 </div>
               ))}
             </dl>
@@ -209,23 +189,23 @@ export default function AccountDashboard() {
                 </Button>
               </div>
             )}
-            <div className="flex flex-wrap gap-3">
-              <Button href="/account-dashboard/add-credits" className="min-h-[44px]">{locale === 'ar' ? 'إضافة رصيد' : 'Add credits'}</Button>
-              <Button href="/account-dashboard/my-orders" variant="outline" className="min-h-[44px]">{locale === 'ar' ? 'طلباتي' : 'My orders'}</Button>
-            </div>
           </div>
 
+          <h2 className="-mb-2 text-xl font-bold text-app-black dark:text-white">{locale === 'ar' ? 'أحدث الحركات' : 'Latest activity'}</h2>
+
+          {hasActivity && (
           <TransactionFilter
             dates={dateFilter}
             onDatesChange={handleDatesChange}
             filter={activeFilter}
             onFilterChange={handleFilterChange}
-            fromLabel={dashboardSettings?.dashboard_page_settings.from_label}
-            toLabel={dashboardSettings?.dashboard_page_settings.to_label}
-            allTransfersLabel={dashboardSettings?.dashboard_page_settings.all_transfers_label}
-            receivedFilterLabel={dashboardSettings?.dashboard_page_settings.received_filter_label}
-            purchasedFilterLabel={dashboardSettings?.dashboard_page_settings.purchased_filter_label}
+            fromLabel={labels?.from_label}
+            toLabel={labels?.to_label}
+            allTransfersLabel={labels?.all_transfers_label}
+            receivedFilterLabel={labels?.received_filter_label}
+            purchasedFilterLabel={labels?.purchased_filter_label}
           />
+          )}
 
           {/* Orders and Payments List */}
           <div className="flex flex-col items-start p-0 gap-2 max-w-full w-full">
@@ -239,20 +219,30 @@ export default function AccountDashboard() {
               </div>
             ) : (
               <>
-                {filteredItems.length === 0 && (
+                {!hasActivity ? (
                   <EmptyState
-                    title={locale === 'en' ? 'No transactions found' : 'لا يوجد تحويلات'}
+                    title={locale === 'ar' ? 'لا توجد طلبات أو دفعات بعد' : 'No orders or payments yet'}
+                    action={{ label: locale === 'ar' ? 'تصفح المنتجات' : 'Browse products', href: '/categories' }}
+                    className="w-full"
+                  />
+                ) : filteredItems.length === 0 && (
+                  <EmptyState
+                    title={locale === 'ar' ? 'لا توجد حركات تطابق اختيارك' : 'Nothing matches your filters'}
                     action={{
-                      label: locale === 'en' ? 'Browse products' : 'تصفح المنتجات',
-                      href: '/categories',
+                      label: locale === 'ar' ? 'عرض الكل' : 'Show everything',
+                      onClick: () => {
+                        handleFilterChange('all');
+                        handleDatesChange({ from: null, to: null });
+                      },
                     }}
+                    className="w-full"
                   />
                 )}
                 {displayedItems.map((item) => (
                   <Link
                     key={item.key}
                     href={item.href}
-                    className="flex flex-row justify-between items-center p-3 pe-4 gap-2 w-full max-w-full min-h-[66px] bg-[rgba(7,7,7,0.05)] hover:bg-[rgba(7,7,7,0.1)] dark:bg-[rgba(255,255,255,0.05)] dark:hover:bg-[rgba(255,255,255,0.1)] rounded-[20px] md:rounded-[50.5px] transition-colors"
+                    className="flex flex-row justify-between items-center p-3 pe-4 gap-2 w-full max-w-full min-h-[66px] rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 transition-colors"
                   >
                     {/* Left Section - Icon, Title, Date */}
                     <div className="flex flex-row items-center p-0 gap-4 min-w-0 flex-1">
@@ -322,8 +312,6 @@ export default function AccountDashboard() {
               </>
             )}
           </div>
-        </>
-
       </div>
 
     </DashboardLayout>

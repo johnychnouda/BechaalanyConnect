@@ -10,7 +10,7 @@ import { useGlobalContext } from "@/context/GlobalContext";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 import { foldDigits } from "@/utils/lebanese-phone";
 import Link from "next/link";
-import PageLayout from "@/components/ui/page-layout";
+import AuthCard, { FormMessage } from "@/components/ui/auth-card";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
 import { Input, fieldTone } from "@/components/ui/primitives/Input";
@@ -136,29 +136,9 @@ export default function SignupPage() {
 
   return (
     <>
-      <PageLayout>
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-md w-full space-y-8">
-            <div className="text-center">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
-                {generalData?.logging_page_settings.sign_up_title}
-              </h1>
-              <p className="text-app-black dark:text-white text-sm sm:text-base mb-4 sm:mb-6">
-                {generalData?.logging_page_settings.sign_up_subtitle}
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
-              {error && (
-                <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-sm font-semibold" role="alert">
-                  {error}
-                </div>
-              )}
-              {success && (
-                <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
-                  {success}
-                </div>
-              )}
+      <AuthCard title={generalData?.logging_page_settings.sign_up_title} subtitle={generalData?.logging_page_settings.sign_up_subtitle}>
+              {error && <FormMessage tone="error">{error}</FormMessage>}
+              {success && <FormMessage tone="success">{success}</FormMessage>}
 
               <form
                 className="w-full flex flex-col gap-4"
@@ -201,7 +181,7 @@ export default function SignupPage() {
                 >
                   <div className={`flex rtl:flex-row-reverse items-center min-h-[44px] border rounded-full px-4 py-2 bg-transparent focus-within:ring-2 ${fieldTone(Boolean(errors.phone))}`}>
                     <div className="flex rtl:flex-row-reverse items-center mr-2 rtl:ml-2 rtl:mr-0">
-                      <span className="text-app-red text-base rtl:text-left" dir="ltr">
+                      <span className="text-base rtl:text-left" dir="ltr">
                         {phonePrefix || "+"}
                       </span>
                     </div>
@@ -270,24 +250,19 @@ export default function SignupPage() {
                   {generalData?.logging_page_settings.sign_up_button || t("Create account", "إنشاء حساب")}
                 </Button>
 
-                <div className="relative w-full my-4">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
-                  </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-                      {
+                <div className="my-4 flex w-full items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <span className="h-px flex-1 bg-gray-300 dark:bg-gray-600" />
+                  <span>{
                         locale === "ar" ?
                           "أو المتابعة باستخدام"
                           :
                           "Or continue with"
-                      }
-                    </span>
-                  </div>
+                      }</span>
+                  <span className="h-px flex-1 bg-gray-300 dark:bg-gray-600" />
                 </div>
               </form>
 
-              <GoogleButton text={generalData?.logging_page_settings.google_button || t("Sign up with Google", "التسجيل عبر Google")} onClick={handleGoogleSignup} locale={locale} />
+              <GoogleButton text={generalData?.logging_page_settings.google_button || t("Sign up with Google", "التسجيل عبر Google")} onClick={handleGoogleSignup} />
 
               <div className="flex items-center justify-center gap-1 mt-6">
                 <div className="text-center text-app-black dark:text-white text-sm sm:text-base">
@@ -310,10 +285,7 @@ export default function SignupPage() {
                   }
                 </Link>
               </div>
-            </div>
-          </div>
-        </div>
-      </PageLayout>
+      </AuthCard>
 
       <VerifyEmailModal
         isOpen={showVerify}

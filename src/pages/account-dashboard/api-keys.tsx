@@ -1,3 +1,4 @@
+import PageTitle from "@/components/ui/page-title";
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardDocumentIcon, CheckIcon } from '@heroicons/react/24/outline';
@@ -259,7 +260,7 @@ export default function ApiKeysPage() {
     <DashboardLayout>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-bold text-app-red">{ar ? 'مفاتيح API' : 'API keys'}</h1>
+          <PageTitle>{ar ? 'مفاتيح API' : 'API keys'}</PageTitle>
           <p className="text-sm text-neutral-600 dark:text-neutral-300 max-w-2xl">
             {ar
               ? 'اربط متجرك بـ BechaalanyConnect واشترِ المنتجات مباشرة عبر واجهة API. تُدفع الطلبات من رصيدك وبأسعار فئتك.'

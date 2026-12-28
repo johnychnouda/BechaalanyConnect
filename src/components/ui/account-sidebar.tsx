@@ -1,87 +1,71 @@
 import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/router";
-import { useAuth } from '@/context/AuthContext';
-import {
-  ArrowRightOnRectangleIcon,
-  KeyIcon
-} from '@heroicons/react/24/outline';
-import { DashboardMenuItem } from "@/types/Dashboard.type";
 import Image from "next/image";
-import { useLanguage } from "@/hooks/use-language";
+import clsx from "clsx";
+import { useRouter } from "next/router";
+import { ArrowRightOnRectangleIcon, BellIcon, KeyIcon } from "@heroicons/react/24/outline";
+import { useAuth } from "@/context/AuthContext";
+import { DashboardMenuItem } from "@/types/Dashboard.type";
 
-export default function AccountSidebar({ menuItems, logoutButton }: { onClose?: () => void, menuItems: DashboardMenuItem[] | null, logoutButton: string | null }) {
+const HOME = "/account-dashboard";
+
+/** The account menu: tiles above the page on phones, all of them visible, and a column from `xl`. */
+export default function AccountSidebar({ menuItems, logoutButton }: { menuItems: DashboardMenuItem[] | null; logoutButton: string | null }) {
+  const router = useRouter();
+  const isArabic = router.locale === "ar";
   // Not usePathname(): it is null on the first render of a dynamic page (my-orders/[id]).
-  const currentPath = useRouter().asPath.split(/[?#]/)[0];
+  const currentPath = router.asPath.split(/[?#]/)[0];
   const { logout, user } = useAuth();
-  const { locale } = useLanguage();
 
-  const links = menuItems?.map((item) => ({
-    href: item.slug.startsWith('/') ? item.slug : `/${item.slug}`,
+  const links = (menuItems ?? []).map((item) => ({
+    href: item.slug.startsWith("/") ? item.slug : `/${item.slug}`,
     label: item.title,
-    icon: item.full_path.icon
+    icon: <Image src={item.full_path.icon} alt="" width={20} height={20} unoptimized className="h-5 w-5 dark:brightness-0 dark:invert" />,
   }));
-  const SidebarContent = () => (
-    <>
-      {/* Title */}
-      <div className="px-4 py-3">
-        <span className="font-semibold text-[16px] leading-[20px] text-app-red">{locale === 'en' ? 'My Account' : 'حسابي'}</span>
-      </div>
-      {/* Links Container */}
-      <div className="flex flex-row xl:flex-col items-start w-full px-2 gap-2 xl:gap-2 whitespace-nowrap overflow-x-auto max-w-full scrollbar-thin scrollbar-thumb-app-red/30 xl:whitespace-normal xl:overflow-visible xl:max-w-none">
-        {links?.map((link, index) => (
-          <Link href={link.href} key={index}>
-            <div className={`press flex items-center justify-center gap-1 px-3 min-h-[44px] rounded-lg ${currentPath === link.href || (currentPath.includes('add-credits') && link.href.includes('add-credits'))
-              ? 'bg-app-red/10 text-app-red dark:text-white'
-              : 'text-[#070707] hover:bg-app-red/5 hover:text-app-red dark:text-white'
-              }`}>
-              <Image src={link.icon} alt="" width={16} height={16} className="dark:brightness-0 dark:invert" />
-              <span className="text-[13px] leading-[16px] font-semibold">
-                {link.label}
-              </span>
-            </div>
-          </Link>
-        ))}
-        {/* Not a CMS menu item: only shown to customers the admin gave reseller API access. */}
-        {user?.api_enabled && (
-          <Link href="/account-dashboard/api-keys">
-            <div className={`press flex items-center justify-center gap-1 px-3 min-h-[44px] rounded-lg ${currentPath === '/account-dashboard/api-keys'
-              ? 'bg-app-red/10 text-app-red dark:text-white'
-              : 'text-[#070707] hover:bg-app-red/5 hover:text-app-red dark:text-white'
-              }`}>
-              <KeyIcon className="w-4 h-4" />
-              <span className="text-[13px] leading-[16px] font-semibold">
-                {locale === 'ar' ? 'مفاتيح API' : 'API keys'}
-              </span>
-            </div>
-          </Link>
-        )}
-      </div>
-      {/* Logout Section */}
-      <div className="hidden lg:flex mt-4 pt-3 border-t border-[#070707]/20 w-full pb-8 mb-0 flex-col items-center">
-        <button
-          onClick={logout}
-          className="press group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 min-h-[44px] hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
-        >
-          {logoutButton}
-          <ArrowRightOnRectangleIcon className="w-4 h-4 text-white group-hover:text-app-red rtl:rotate-y-180" />
-        </button>
-      </div>
-    </>
-  );
+  // Added here because a phone's header has no bell.
+  if (links.length > 0 && !links.some((link) => link.href === `${HOME}/notifications`)) {
+    links.push({ href: `${HOME}/notifications`, label: isArabic ? "الإشعارات" : "Notifications", icon: <BellIcon className="h-5 w-5" aria-hidden="true" /> });
+  }
+  // Not a CMS menu item: only shown to customers the admin gave reseller API access.
+  if (user?.api_enabled) {
+    links.push({ href: `${HOME}/api-keys`, label: isArabic ? "مفاتيح API" : "API keys", icon: <KeyIcon className="h-5 w-5" aria-hidden="true" /> });
+  }
 
   return (
-    <>
-      {/* Mobile/Tablet Version */}
-      <div className="flex flex-col items-start w-full h-full p-0 xl:hidden dark:bg-[rgba(255,255,255,0.12)] dark:rounded-2xl">
-        <SidebarContent />
-      </div>
-      {/* Desktop Version */}
-      <div className="hidden xl:flex flex-col items-start w-full h-full p-0">
-        <div className="w-full">
-          <SidebarContent />
-        </div>
-      </div>
-    </>
+    <nav aria-label={isArabic ? "حسابي" : "My account"} className="w-full">
+      <ul className="grid fit-cols-3 gap-2 md:flex md:flex-wrap xl:flex-col">
+        {links.map(({ href, label, icon }) => {
+          // An order's own page belongs to "My orders", a payment method's to "Add credits".
+          const isCurrent = currentPath === href || (href !== HOME && currentPath.startsWith(`${href}/`));
+          return (
+            <li key={href} className="min-w-0">
+              <Link
+                href={href}
+                aria-current={currentPath === href ? "page" : isCurrent ? "true" : undefined}
+                className={clsx(
+                  "press flex h-full min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-center text-[0.8125rem] font-semibold leading-tight",
+                  "md:min-h-[44px] md:flex-row md:gap-2 md:px-3 md:text-sm xl:justify-start xl:text-start",
+                  isCurrent
+                    ? "bg-app-red/10 text-app-red dark:bg-white/15 dark:text-white"
+                    : "bg-gray-100 text-app-black hover:bg-gray-200 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 xl:bg-transparent dark:xl:bg-transparent"
+                )}
+              >
+                {icon}
+                <span className="max-w-full break-words">{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {/* Smaller screens use the header's own log out button. */}
+      <button
+        type="button"
+        onClick={logout}
+        className="press mt-4 hidden min-h-[44px] w-full items-center gap-2 border-t border-gray-200 px-3 pt-4 text-sm font-semibold text-app-black hover:text-app-red dark:border-gray-700 dark:text-white xl:flex"
+      >
+        <ArrowRightOnRectangleIcon className="h-5 w-5 rtl:rotate-y-180" aria-hidden="true" />
+        {logoutButton}
+      </button>
+    </nav>
   );
-} 
+}

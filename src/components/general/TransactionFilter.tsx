@@ -3,16 +3,17 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { CalendarDaysIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
-import { DashboardFilterButtonGroup } from '@/components/ui/dashboard-filter-buttons';
+import FilterChips from '@/components/ui/filter-chips';
 import { useLanguage } from '@/hooks/use-language';
 
 export type DateRange = { from: Date | null; to: Date | null };
+export type ActivityFilter = 'all' | 'purchased' | 'received';
 
 interface TransactionFilterProps {
   dates: DateRange;
   onDatesChange: (dates: DateRange) => void;
-  filter: string;
-  onFilterChange: (filter: string) => void;
+  filter: ActivityFilter;
+  onFilterChange: (filter: ActivityFilter) => void;
   fromLabel?: string;
   toLabel?: string;
   allTransfersLabel?: string;
@@ -21,7 +22,7 @@ interface TransactionFilterProps {
 }
 
 const DATE_INPUT =
-  'w-full h-[44px] px-6 border border-[#070707] dark:border-gray-400 rounded-[50.5px] text-base text-[#070707] dark:text-white bg-white dark:bg-[#2a2a2a] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200';
+  'w-full h-[44px] px-6 border border-gray-500 dark:border-gray-400 rounded-full text-base text-app-black dark:text-white bg-white dark:bg-[#2a2a2a] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200';
 
 /** The list follows every choice at once. One date alone means "since" or "until". */
 export default function TransactionFilter({
@@ -36,26 +37,49 @@ export default function TransactionFilter({
   purchasedFilterLabel,
 }: TransactionFilterProps) {
   const isArabic = useLanguage().locale === 'ar';
-  // Phones only: the dates are always open from `lg` up.
   const [open, setOpen] = useState(false);
+  const hasDates = Boolean(dates.from || dates.to);
 
   return (
-    <div className="flex w-full max-w-[878px] flex-col items-start gap-5 border-b border-black/10 pb-6 dark:border-white/10">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="activity-dates"
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] items-center gap-2 font-semibold text-[#070707] dark:text-white lg:hidden"
-      >
-        <CalendarDaysIcon className="h-5 w-5 text-app-red" aria-hidden="true" />
-        {isArabic ? 'تصفية حسب التاريخ' : 'Filter by date'}
-        <ChevronDownIcon className={clsx('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-      </button>
+    <div className="flex w-full max-w-[878px] flex-col items-start gap-3">
+      <FilterChips<ActivityFilter>
+        options={[
+          { key: 'all', label: allTransfersLabel },
+          { key: 'purchased', label: purchasedFilterLabel },
+          { key: 'received', label: receivedFilterLabel },
+        ]}
+        value={filter}
+        onChange={onFilterChange}
+        label={isArabic ? 'تصفية الحركات' : 'Filter activity'}
+      />
 
-      <div id="activity-dates" className={clsx('w-full flex-col gap-4 lg:flex lg:flex-row lg:items-end', open ? 'flex' : 'hidden')}>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="activity-dates"
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-[44px] items-center gap-2 rounded-lg font-semibold text-app-black dark:text-white"
+        >
+          <CalendarDaysIcon className="h-5 w-5" aria-hidden="true" />
+          {isArabic ? 'تصفية حسب التاريخ' : 'Filter by date'}
+          <ChevronDownIcon className={clsx('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+        </button>
+        {/* Outside the panel, so a closed panel never hides that dates are limiting the list. */}
+        {hasDates && (
+          <button
+            type="button"
+            onClick={() => onDatesChange({ from: null, to: null })}
+            className="min-h-[44px] font-semibold text-app-red underline"
+          >
+            {isArabic ? 'مسح التاريخ' : 'Clear dates'}
+          </button>
+        )}
+      </div>
+
+      <div id="activity-dates" className={clsx('w-full flex-col gap-4 sm:flex-row', open ? 'flex' : 'hidden')}>
         <div className="flex w-full flex-col gap-1">
-          <label htmlFor="activity-from" className="font-semibold text-[#070707] dark:text-white">{fromLabel}</label>
+          <label htmlFor="activity-from" className="font-semibold text-app-black dark:text-white">{fromLabel}</label>
           <DatePicker
             id="activity-from"
             selected={dates.from}
@@ -72,7 +96,7 @@ export default function TransactionFilter({
           />
         </div>
         <div className="flex w-full flex-col gap-1">
-          <label htmlFor="activity-to" className="font-semibold text-[#070707] dark:text-white">{toLabel}</label>
+          <label htmlFor="activity-to" className="font-semibold text-app-black dark:text-white">{toLabel}</label>
           <DatePicker
             id="activity-to"
             selected={dates.to}
@@ -89,24 +113,6 @@ export default function TransactionFilter({
           />
         </div>
       </div>
-
-      {(dates.from || dates.to) && (
-        <button
-          type="button"
-          onClick={() => onDatesChange({ from: null, to: null })}
-          className="min-h-[44px] font-semibold text-app-red underline"
-        >
-          {isArabic ? 'مسح التاريخ' : 'Clear dates'}
-        </button>
-      )}
-
-      <DashboardFilterButtonGroup
-        activeFilter={filter}
-        onFilterChange={onFilterChange}
-        allTransfersLabel={allTransfersLabel}
-        receivedFilterLabel={receivedFilterLabel}
-        purchasedFilterLabel={purchasedFilterLabel}
-      />
     </div>
   );
 }

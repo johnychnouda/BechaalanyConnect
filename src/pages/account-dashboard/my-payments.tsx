@@ -1,6 +1,6 @@
+import PageTitle from "@/components/ui/page-title";
 import React, { useState } from "react";
 import DashboardLayout from "@/components/ui/dashboard-layout";
-import BackButton from "@/components/ui/back-button";
 import PaymentRow from "@/components/dashboard/paymentRow";
 import StatusTabs, { type StatusTab } from "@/components/dashboard/statusTabs";
 import LoadMore from "@/components/dashboard/loadMore";
@@ -29,7 +29,7 @@ type Payment = {
 };
 
 export default function MyPayments() {
-  const { dashboardSettings, generalData } = useGlobalContext();
+  const { dashboardSettings } = useGlobalContext();
   const { locale } = useLanguage();
   const isArabic = locale === 'ar';
   const labels = dashboardSettings?.dashboard_page_settings;
@@ -49,13 +49,10 @@ export default function MyPayments() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
-        <div className="w-fit">
-          <BackButton label={generalData?.settings?.back_button_label} />
-        </div>
-        <h1 className="text-app-red text-[clamp(24px,5vw,36px)] font-semibold leading-tight uppercase tracking-tight">
+        <PageTitle>
           {labels?.my_payments_page_title || (locale === "ar" ? "مدفوعاتي" : "My payments")}
-        </h1>
-        <div className="w-full border-b border-black/10 pb-6 dark:border-white/10">
+        </PageTitle>
+        <div>
           <StatusTabs
             value={tab}
             onChange={setTab}

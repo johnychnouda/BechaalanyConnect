@@ -23,33 +23,13 @@ const nextConfig = {
   },
 
   images: {
-    // Off (2026-12-08): the Vercel project ran out of image-optimization quota and
-    // every /_next/image request answered 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED,
-    // so any size not already cached (e.g. the 2048/3840 homepage banner on large
-    // screens) rendered as a broken image. Unoptimized, <Image> loads the original
-    // straight from its host. The cost is no resizing/WebP: phones get full files.
-    // Remove this line to turn optimization back on once the plan allows it.
-    unoptimized: true,
-
-    // Still enforced while optimized; kept accurate for when it is switched back on.
-    // If a supplier ever serves images from a new host, add it here or next/image
-    // will refuse it with a 400 rather than silently loading it.
-    remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "admin.bechaalanyconnect.com" },
-      // Local backends, in development only: in production these would let anyone ask
-      // the image optimizer to fetch any port on the server's own loopback.
-      ...(process.env.NODE_ENV === "development"
-        ? [
-            { protocol: "http", hostname: "localhost" },
-            { protocol: "https", hostname: "bechaalany-connect-backend.test" },
-            { protocol: "http", hostname: "127.0.0.1" },
-          ]
-        : []),
-      // Supplier-hosted category artwork (Yassen serves absolute image URLs).
-      { protocol: "https", hostname: "yassen-card.com" },
-      { protocol: "https", hostname: "**.yassen-card.com" },
-    ],
+    // Our own server makes the small copies (src/utils/image-loader.ts), so this costs no
+    // Vercel image quota: running out of it broke every picture on 2026-12-08. The widths
+    // must be the ones the server offers (ResizedImage::WIDTHS in the backend).
+    loader: "custom",
+    loaderFile: "./src/utils/image-loader.ts",
+    imageSizes: [96, 320, 480],
+    deviceSizes: [640, 960, 1280, 1920],
   },
 
   async headers() {

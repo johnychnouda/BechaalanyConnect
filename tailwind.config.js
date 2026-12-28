@@ -4,6 +4,8 @@ module.exports = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // The status colours (order-status.ts).
+    "./src/utils/**/*.{js,ts,jsx,tsx}",
   ],
   darkMode: 'class',
   theme: {

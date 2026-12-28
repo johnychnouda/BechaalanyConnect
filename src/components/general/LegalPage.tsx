@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import BackButton from '@/components/ui/back-button';
+import PageTitle from '@/components/ui/page-title';
 import { useGlobalContext } from '@/context/GlobalContext';
 import { useLanguage } from '@/hooks/use-language';
 import { formatDateOnly } from '@/utils/date';
@@ -19,7 +20,7 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
         <BackButton label={generalData?.settings.back_button_label} />
       </div>
       <article className="max-w-3xl text-base leading-7 text-gray-700 dark:text-white">
-        <h1 className="text-3xl md:text-4xl font-bold text-app-red mb-2">{text.title}</h1>
+        <PageTitle className="mb-2">{text.title}</PageTitle>
         <p className="text-sm text-gray-600 dark:text-[#a0a0a0] mb-6">
           {isArabic ? 'آخر تحديث:' : 'Last updated:'}{' '}
           <time dateTime={document.updated}>{formatDateOnly(document.updated, isArabic ? 'ar' : 'en')}</time>

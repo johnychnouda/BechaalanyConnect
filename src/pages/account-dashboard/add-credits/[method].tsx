@@ -1,3 +1,4 @@
+import PageTitle from "@/components/ui/page-title";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { CheckIcon, ClipboardDocumentIcon, PaperClipIcon } from "@heroicons/react/24/outline";
@@ -73,10 +74,10 @@ export default function AddCreditMethod() {
       <div className="w-fit">
         <BackButton href="/account-dashboard/add-credits" label={generalData?.settings?.back_button_label} />
       </div>
-      <h1 className="text-app-red text-[clamp(24px,5vw,36px)] font-semibold leading-tight uppercase tracking-tight">
+      <PageTitle>
         {dashboardSettings?.dashboard_page_settings?.add_credits_page_title || (locale === "ar" ? "إضافة رصيد" : "Add credits")}
         {creditType && <>: <bdi>{creditType.title}</bdi></>}
-      </h1>
+      </PageTitle>
     </div>
   );
 

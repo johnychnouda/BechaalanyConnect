@@ -32,7 +32,7 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
       isOpen={isOpen}
       onClose={onClose}
       disableBackdropClose={disableBackdropClose}
-      title={isArabic ? 'تحقق من بريدك الإلكتروني' : 'VERIFY YOUR EMAIL'}
+      title={isArabic ? 'تحقق من بريدك الإلكتروني' : 'Verify your email'}
       closeLabel={isArabic ? 'إغلاق' : 'Close'}
     >
       <p className="text-center text-app-black dark:text-white text-base mb-6">{ isArabic ? 'لقد أرسلنا رمز التحقق إلى بريدك الإلكتروني يرجى التحقق من صندوق الوارد وإدخال الرمز أدناه' : "We've sent a verification code to your email please check your inbox and enter the code below"}</p>
@@ -55,7 +55,7 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
           <span id="verify-code-error" role="alert" className="text-xs text-red-600 dark:text-red-400 text-center">{errors.code.message}</span>
         )}
         <Button type="submit" disabled={loading} loading={loading} fullWidth size="lg">
-          {isArabic ? 'تحقق' : 'VERIFY'}
+          {isArabic ? 'تحقق' : 'Verify'}
         </Button>
       </form>
       <div className="w-full text-center mt-4 text-app-black dark:text-white text-base">

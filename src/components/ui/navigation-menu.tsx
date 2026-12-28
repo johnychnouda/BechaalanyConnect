@@ -45,6 +45,7 @@ export default function NavigationMenu({ className, isMobile, setIsMobileMenuOpe
               alt=""
               width={20}
               height={20}
+              unoptimized
               style={{ width: "100%", height: "auto" }} // or height: "100%", width: "auto"
               className="object-contain"
             />

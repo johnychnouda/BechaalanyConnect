@@ -1,6 +1,6 @@
+import PageTitle from "@/components/ui/page-title";
 import DashboardLayout from "@/components/ui/dashboard-layout";
 import React, { useCallback, useEffect, useState } from "react";
-import BackButton from "@/components/ui/back-button";
 import Link from "next/link";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { updateUserInfo, fetchCurrentUser, updateUserPassword } from "@/services/api.service";
@@ -52,7 +52,7 @@ function ReadOnlyField({ label, value }: { label?: string; value: string }) {
 }
 
 const cardClasses = "rounded-2xl border border-gray-200 dark:border-gray-700 p-4 sm:p-6";
-const cardTitleClasses = "text-[22px] font-semibold text-app-red";
+const cardTitleClasses = "text-lg font-semibold text-app-black dark:text-white";
 
 export default function AccountSettings() {
   const { generalData, dashboardSettings } = useGlobalContext();
@@ -184,12 +184,9 @@ export default function AccountSettings() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-4">
-        <div className="w-fit">
-          <BackButton label={generalData?.settings?.back_button_label} href="/account-dashboard" />
-        </div>
-        <h1 className="text-app-red font-semibold uppercase mb-4 mt-0 tracking-tight text-[22px] xs:text-[26px] sm:text-[30px] md:text-[36px] lg:text-[40px] xl:text-[42px] leading-tight text-center sm:text-start">
+        <PageTitle>
           {dashboardSettings?.dashboard_page_settings?.account_settings_page_title || (locale === "ar" ? "إعدادات الحساب" : "Account settings")}
-        </h1>
+        </PageTitle>
 
         <div className="flex max-w-2xl flex-col gap-6">
           {loadError && !form && <ErrorState message={loadError} onRetry={loadProfile} />}
