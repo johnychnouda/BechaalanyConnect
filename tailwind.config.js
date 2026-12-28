@@ -43,7 +43,7 @@ module.exports = {
         // Populated by next/font in _app.tsx via CSS variables — see src/lib/fonts.ts.
         // The system stack is the fallback while a font is loading / if it fails.
         sans: ['var(--font-inter)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        arabic: ['var(--font-arabic)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        arabic: ['var(--font-arabic)', 'var(--font-arabic-latin)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       // New named steps that reproduce the ad-hoc `rounded-[Npx]` values already in
       // use, so call sites can be migrated onto a shared scale as a visual no-op
