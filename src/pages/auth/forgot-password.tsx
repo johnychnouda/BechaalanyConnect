@@ -1,120 +1,82 @@
 import React, { useState } from "react";
-import PageLayout from "@/components/ui/page-layout";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useGlobalContext } from "@/context/GlobalContext";
+import AuthCard, { FormMessage } from "@/components/ui/auth-card";
+import { Button, FormField, Input } from "@/components/ui/primitives";
 import api from "@/utils/api";
-import { getErrorMessage } from "@/utils/getErrorMessage";
+import { toMessage } from "@/utils/error-message";
 
-type ForgotForm = {
-  email: string;
-};
+type ForgotForm = { email: string };
 
 export default function ForgotPasswordPage() {
-  const { handleSubmit, register, formState: { errors } } = useForm<ForgotForm>();
+  const { register, handleSubmit, formState: { errors } } = useForm<ForgotForm>();
   const { locale } = useRouter();
   const { generalData } = useGlobalContext();
+  const labels = generalData?.logging_page_settings;
+  const t = (en: string, ar: string) => (locale === "ar" ? ar : en);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [sent, setSent] = useState(false);
 
-  const validateEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
-  const onSubmit = async (data: ForgotForm) => {
+  const onSubmit = async ({ email }: ForgotForm) => {
+    const lang = locale || "en";
     setError("");
-    setSuccess("");
+    setSent(false);
     setLoading(true);
     try {
-      // Try locale-aware endpoint first, fallback to non-locale if backend differs
-      const lang = locale || 'en';
-      try {
-        await api.post(`/${lang}/forgot-password`, { email: data.email, lang });
-      } catch {
-        // fallback if API does not use locale prefix
-        await api.post(`/forgot-password`, { email: data.email, lang });
-      }
-
-      setSuccess(
-        locale === "ar"
-          ? "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني ."
-          : "A reset link has been sent to your email."
-      );
+      await api.post(`/${lang}/forgot-password`, { email: email.trim(), lang });
+      setSent(true);
     } catch (err) {
-      setError(
-        getErrorMessage(
-          err,
-          locale === "ar"
-            ? "فشل الطلب. يرجى المحاولة مرة أخرى."
-            : "Request failed. Please try again."
-        )
-      );
+      setError(toMessage(err, locale));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <PageLayout>
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8">
-          <div className="text-center">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
-              {generalData?.logging_page_settings?.forgot_password_title || (locale === 'ar' ? 'نسيت كلمة المرور' : 'Forgot password')}
-            </h2>
-            <p className="text-black text-sm sm:text-base mb-4 sm:mb-6">
-              {generalData?.logging_page_settings?.forgot_password_subtitle || (locale === 'ar' ? 'أدخل بريدك الإلكتروني لإرسال رابط إعادة التعيين.' : 'Enter your email to receive a reset link.')}
-            </p>
-          </div>
+    <AuthCard
+      title={labels?.forgot_password_title || t("Forgot password", "نسيت كلمة المرور")}
+      subtitle={labels?.forgot_password_subtitle || t("Enter your email to receive a reset link.", "أدخل بريدك الإلكتروني لإرسال رابط إعادة التعيين.")}
+    >
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+      {/* The API answers the same for an unknown address, so this must not say an account exists. */}
+      {sent && (
+        <FormMessage tone="success">
+          {t(
+            "If an account uses this email, we have sent it a reset link. Check your inbox and spam folder.",
+            "إذا كان هناك حساب بهذا البريد الإلكتروني، فقد أرسلنا إليه رابط إعادة التعيين. تحقق من صندوق الوارد والبريد غير المرغوب فيه."
+          )}
+        </FormMessage>
+      )}
 
-          <div className="bg-white rounded-lg shadow-md p-8">
-            {error && (
-              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{error}</div>
-            )}
-            {success && (
-              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold">{success}</div>
-            )}
+      <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormField label={labels?.email_placeholder || t("Email", "البريد الإلكتروني")} error={errors.email?.message}>
+          <Input
+            type="email"
+            autoComplete="username"
+            {...register("email", {
+              required: t("Email is required.", "البريد الإلكتروني مطلوب."),
+              pattern: {
+                value: /^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/,
+                message: t("Please enter a valid email.", "يرجى إدخال بريد إلكتروني صالح."),
+              },
+            })}
+          />
+        </FormField>
 
-            <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
-              <input
-                type="text"
-                {...register("email", {
-                  required: locale === 'ar' ? "البريد الإلكتروني مطلوب" : "Email is required.",
-                  validate: value => validateEmail(value) || (locale === 'ar' ? 'يرجى إدخال بريد إلكتروني صالح.' : 'Please enter a valid email.'),
-                })}
-                placeholder={generalData?.logging_page_settings?.email_placeholder || (locale === 'ar' ? 'البريد الإلكتروني' : 'Email')}
-                aria-label={generalData?.logging_page_settings?.email_placeholder || (locale === 'ar' ? 'البريد الإلكتروني' : 'Email')}
-                autoComplete="username"
-                className="w-full border border-app-red rounded-full px-4 py-2 text-base focus:outline-none focus:ring-2 focus:ring-app-red text-black bg-transparent placeholder:text-black text-start"
-              />
-              {errors.email && (
-                <div className="w-full mb-2 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold">{errors.email.message}</div>
-              )}
+        <Button type="submit" loading={loading} size="lg" fullWidth>
+          {labels?.send_reset_link_button || t("Send reset link", "إرسال رابط إعادة التعيين")}
+        </Button>
+      </form>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-app-red text-white font-bold py-3 rounded-full mt-2 hover:bg-white hover:text-app-red border border-app-red transition-colors duration-200 text-lg disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {loading
-                  ? (locale === 'ar' ? 'جاري الإرسال...' : 'Sending...')
-                  : (generalData?.logging_page_settings?.send_reset_link_button || (locale === 'ar' ? 'إرسال رابط إعادة التعيين' : 'Send reset link'))}
-              </button>
-            </form>
-
-            <div className="flex items-center justify-center gap-1 mt-6">
-              <div className="text-center text-black text-sm sm:text-base">
-                {locale === 'ar' ? 'تذكرت كلمة المرور؟' : "Remembered your password?"}
-              </div>
-              <Link href="/auth/signin" className="text-app-red font-bold hover:underline">
-                {generalData?.logging_page_settings?.login_button || (locale === 'ar' ? 'تسجيل الدخول' : 'Sign in')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </PageLayout>
+      <p className="mt-6 text-center text-app-black dark:text-white text-sm sm:text-base">
+        {t("Remembered your password?", "تذكرت كلمة المرور؟")}{" "}
+        <Link href="/auth/signin" className="inline-block py-2 text-app-red font-bold hover:underline">
+          {labels?.login_button || t("Sign in", "تسجيل الدخول")}
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
-
-

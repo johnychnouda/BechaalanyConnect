@@ -43,7 +43,7 @@ export function FormField({ label, hint, error, required, className, children }:
       controlId = element.props.id ?? generatedId;
       return cloneElement(element, { id: controlId, invalid: Boolean(error), "aria-describedby": describedBy });
     }
-    if (node.type === "input") {
+    if (node.type === "input" || node.type === "textarea") {
       wired = true;
       return cloneElement(node as React.ReactElement<React.InputHTMLAttributes<HTMLInputElement>>, {
         id: controlId,

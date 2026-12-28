@@ -30,12 +30,12 @@ const ThemeSwitcher = () => {
       aria-checked={isDark}
       aria-label={isRTL ? 'الوضع الداكن' : 'Dark mode'}
       onClick={toggleTheme}
-      className="flex items-center justify-center p-1.5 rounded-full text-app-red hover:bg-app-red/10 transition-colors"
+      className="flex items-center justify-center h-11 w-11 shrink-0 rounded-full text-app-red hover:bg-app-red/10 transition-colors"
     >
       {isDark ? (
-        <SunIcon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+        <SunIcon className="w-5 h-5" aria-hidden="true" />
       ) : (
-        <MoonIcon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+        <MoonIcon className="w-5 h-5" aria-hidden="true" />
       )}
     </button>
   );

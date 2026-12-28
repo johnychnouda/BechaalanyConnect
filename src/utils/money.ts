@@ -20,3 +20,9 @@ export function formatAmount(value: unknown): string {
 
   return n < 0 && mills !== 0 ? `-${text}` : text;
 }
+
+/** The amount with its currency, the one way a price is written on the storefront: "$14.302". */
+export function formatPrice(value: unknown): string {
+  const text = formatAmount(value);
+  return text.startsWith('-') ? `-$${text.slice(1)}` : `$${text}`;
+}

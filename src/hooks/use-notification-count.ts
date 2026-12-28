@@ -13,12 +13,8 @@ import { useNotificationStore } from '@/store/notification.store';
  * commented out in the header, this was moot; now that it's back, the badge
  * needs a real number as soon as the header mounts, on every page.
  *
- * Uses `GET /{locale}/user/notifications/poll` — already built for exactly
- * this ("doesn't mark as read") and unused by any caller — rather than
- * `getAllNotifications`, which paginates to 20 items and would under-count
- * unread notifications past the first page. One fetch on mount / on auth
- * change, not a continuous poll; opening the full notifications page still
- * does its own fetch for the actual list.
+ * Reads `unread_count` of the list, which counts every notification of the account and marks
+ * nothing as read. One fetch on mount or when the customer changes, not a continuous poll.
  */
 export function useNotificationCount() {
   const { isAuthenticated, token } = useAuth();
@@ -31,11 +27,9 @@ export function useNotificationCount() {
     let cancelled = false;
 
     api
-      .get(`/${locale}/user/notifications/poll`)
+      .get(`/${locale}/user/notifications`, { params: { limit: 1 } })
       .then(({ data }) => {
-        if (cancelled || !Array.isArray(data)) return;
-        const unread = data.filter((n: { read_at: string | null }) => !n.read_at).length;
-        setUnreadCount(unread);
+        if (!cancelled && typeof data?.unread_count === 'number') setUnreadCount(data.unread_count);
       })
       .catch(() => {
         // Non-critical: the badge just stays at its previous value.

@@ -1,6 +1,7 @@
 import { useCreditsStore } from '@/store/credits.store';
 import { useNotificationStore } from '@/store/notification.store';
-import { formatAmount } from '@/utils/money';
+import { formatAmount, formatPrice } from '@/utils/money';
+import { isolate } from '@/utils/bidi';
 
 export class CreditsService {
   private static instance: CreditsService;
@@ -16,26 +17,26 @@ export class CreditsService {
   /**
    * Add a pending credit request that will be reflected in the UI
    */
-  public addPendingRequest(requestId: string, amount: number): void {
+  public addPendingRequest(requestId: string, amount: number, locale?: string): void {
     const { addPendingRequest } = useCreditsStore.getState();
     const { addNotification } = useNotificationStore.getState();
     
     addPendingRequest({ id: requestId, amount });
     
-    // Add notification instead of toast
+    const ar = locale === 'ar';
     addNotification({
-      status: 'success',
-      title: 'Credit Request Submitted',
-      description: `Your credit request of $${formatAmount(amount)} has been submitted and is pending approval. Balance will update automatically once approved.`,
+      status: 'pending',
+      title: ar ? 'طلب الرصيد قيد المراجعة' : 'Credit request under review',
+      description: ar
+        ? `استلمنا طلبك بقيمة ${isolate(formatPrice(amount))}. يُضاف الرصيد بعد تأكيد الدفعة.`
+        : `We received your request for ${formatPrice(amount)}. The credits are added once we confirm the payment.`,
       date: new Date().toISOString(),
       readStatus: 'unread',
       type: 'credit',
       amount: amount,
       request_id: requestId,
+      href: '/account-dashboard/my-payments',
     });
-    
-    // Optional: Keep toast for immediate feedback (can be removed if you prefer notifications only)
-    // toast.info(`Credit request of $${amount} submitted successfully!`);
   }
 
   /**
@@ -168,23 +169,18 @@ export class CreditsService {
   }
 
   /**
-   * Deduct from balance (for purchases)
+   * Take a placed order off the balance on screen and announce it. The order itself is only
+   * placed at this point, so nothing here says it is completed.
    */
-  public deductFromBalance(amount: number, description?: string): void {
-    const { updateBalance } = useCreditsStore.getState();
-    const { addNotification } = useNotificationStore.getState();
-    
-    updateBalance(-amount);
-    
-    // Add purchase notification
-    addNotification({
-      status: 'success',
-      title: 'Purchase Completed',
-      description: description || `$${formatAmount(amount)} has been deducted from your balance for your purchase.`,
+  public deductFromBalance(amount: number, notice: { title: string; description: string; href?: string }): void {
+    useCreditsStore.getState().updateBalance(-amount);
+    useNotificationStore.getState().addNotification({
+      ...notice,
+      status: 'pending',
       date: new Date().toISOString(),
       readStatus: 'unread',
-      type: 'credit',
-      amount: -amount, // Negative amount to indicate deduction
+      type: 'order',
+      amount: -amount,
     });
   }
 

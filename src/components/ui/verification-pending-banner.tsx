@@ -19,7 +19,7 @@ export default function VerificationPendingBanner() {
   const isPending = user.verification_status === "pending";
 
   return (
-    <div className="w-full bg-[#FFF4E5] border-b border-[#F0C36D] text-[#8A6D3B] text-sm px-4 py-2 text-center">
+    <div className={`w-full bg-[#FFF4E5] border-b border-[#F0C36D] text-[#6B5226] text-sm px-4 text-center ${isPending ? "py-2" : ""}`}>
       {isPending ? (
         isArabic
           ? "حسابك قيد المراجعة. ستتمكن من إجراء الطلبات وإضافة الرصيد بعد موافقة الإدارة."
@@ -28,7 +28,7 @@ export default function VerificationPendingBanner() {
         <button
           type="button"
           onClick={() => router.push("/account-verification")}
-          className="underline font-semibold"
+          className="min-h-[44px] w-full underline font-semibold"
         >
           {isArabic
             ? "يرجى إكمال التحقق من هويتك لاستخدام جميع ميزات المنصة."

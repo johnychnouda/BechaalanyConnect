@@ -30,7 +30,7 @@ export default function PageGrid<T>({
         {viewMoreHref && (
           <ButtonLink
             href={viewMoreHref}
-            className="text-app-red font-semibold text-[16px] sm:text-[20px] underline"
+            className="text-app-red font-semibold text-[16px] sm:text-[20px] underline inline-flex min-h-[44px] items-center"
           >
             {
               locale === "ar" ? "عرض الكل" : "View All"

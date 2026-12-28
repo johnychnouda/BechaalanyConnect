@@ -19,6 +19,8 @@ const PAGES: Record<string, PageSeo> = {
   '/categories/[category]/[subcategory]/[productId]': { en: 'Product', ar: 'المنتج' },
   '/about-us': { en: 'About Us', ar: 'من نحن' },
   '/contact-us': { en: 'Contact Us', ar: 'اتصل بنا' },
+  '/terms': { en: 'Terms and Conditions', ar: 'الشروط والأحكام' },
+  '/privacy': { en: 'Privacy Policy', ar: 'سياسة الخصوصية' },
   '/search': { en: 'Search', ar: 'بحث', noindex: true },
   '/products/coming-soon': { en: 'Coming Soon', ar: 'قريباً', noindex: true },
   '/auth/signup': { en: 'Sign Up', ar: 'إنشاء حساب' },

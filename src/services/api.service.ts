@@ -54,8 +54,8 @@ export const fetchSubCategoriesData = async (locale: string, categorySlug: strin
     }
 };
 
-export const searchProducts = async (locale: string, name: string) => {
-    const { data } = await api.get(`/${locale}/search`, { params: { name } });
+export const searchProducts = async (locale: string, name: string, limit?: number) => {
+    const { data } = await api.get(`/${locale}/search`, { params: { name, limit } });
     return data;
 };
 
@@ -151,10 +151,13 @@ export const submitKyc = async (locale: string, formData: FormData) => {
     }
 };
 
-export const fetchUserOrders = async (locale: string = 'en', page = 1, limit = 10) => {
+/** `accepted` is delivered; `pending` is under review or still being delivered. */
+export type ListStatus = 'accepted' | 'rejected' | 'pending';
+
+export const fetchUserOrders = async (locale: string = 'en', page = 1, limit = 10, status?: ListStatus) => {
     try {
         // Always use locale-aware endpoint for consistency with other user endpoints
-        const { data } = await api.get(`/${locale}/user/orders?page=${page}&limit=${limit}`);
+        const { data } = await api.get(`/${locale}/user/orders`, { params: { page, limit, status } });
         return data;
     } catch (error) {
         // Was: return { orders: [], total: 0 } — which made an outage render as
@@ -190,15 +193,37 @@ export const fetchOrderUsage = async (locale: string = 'en', id: number | string
     return data;
 };
 
-export const fetchUserPayments = async (locale: string = 'en', page = 1, limit = 10) => {
+export const fetchUserPayments = async (locale: string = 'en', page = 1, limit = 10, status?: ListStatus) => {
   try {
     // Always use locale-aware endpoint for consistency with other user endpoints
-    const { data } = await api.get(`/${locale}/user/credits?page=${page}&limit=${limit}`);
+    const { data } = await api.get(`/${locale}/user/credits`, { params: { page, limit, status } });
     return data;
   } catch (error) {
     // Was: return { credits: [], total: 0 } — see fetchUserOrders.
     throw error;
   }
+};
+
+/**
+ * Every order and every payment, page by page (100 is the API's largest page). The dashboard
+ * sorts and filters the two lists together, which only works when both are complete.
+ */
+export const fetchAccountActivity = async (locale: string = 'en') => {
+  const all = async (fetchPage: typeof fetchUserOrders, key: 'orders' | 'credits') => {
+    const rows = [];
+    for (let page = 1, lastPage = 1; page <= lastPage; page++) {
+      const data = await fetchPage(locale, page, 100);
+      rows.push(...(data[key] || []));
+      lastPage = data.last_page || 1;
+    }
+    return rows;
+  };
+
+  const [orders, payments] = await Promise.all([
+    all(fetchUserOrders, 'orders'),
+    all(fetchUserPayments, 'credits'),
+  ]);
+  return { orders, payments };
 };
 
 export const fetchCurrentUser = async (locale: string = 'en') => {

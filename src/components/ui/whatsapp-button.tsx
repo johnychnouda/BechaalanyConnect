@@ -1,19 +1,31 @@
 import React from 'react';
+import clsx from 'clsx';
+import { useRouter } from 'next/router';
 import styles from './whatsapp-button.module.css';
 import { useGlobalContext } from '@/context/GlobalContext';
 import { useLanguage } from '@/hooks/use-language';
 
-/**
- * This rendered as a dead 45px green circle on every page: the outer element
- * had no `onClick` and no `href` — `{...props}` from _app.tsx only ever
- * carried `className`, so clicking it did nothing. It's now a real link to the
- * same `wa.me/<number>` the top banner already uses.
- */
-export default function WhatsAppButton({ className, ...props }: React.HTMLAttributes<HTMLAnchorElement>) {
+/** Pages that are one form: the button would sit on top of a field or its submit button. */
+const FORM_PAGES = [
+  '/auth/',
+  '/reset-password/',
+  '/email-verification/',
+  '/account-verification',
+  '/account-dashboard/add-credits/',
+  '/account-dashboard/account-settings',
+  '/account-dashboard/api-keys',
+  '/contact-us',
+];
+const PRODUCT_PAGE = '/categories/[category]/[subcategory]/[productId]';
+
+/** The floating link to the same WhatsApp chat as the top bar. */
+export default function WhatsAppButton() {
   const { generalData } = useGlobalContext();
   const { locale } = useLanguage();
-  const whatsappNumber = generalData?.settings?.whatsapp_number?.replace(/\s/g, '');
+  const { pathname } = useRouter();
+  const whatsappNumber = generalData?.settings?.whatsapp_number?.replace(/\D/g, '');
 
+  if (FORM_PAGES.some(page => pathname.startsWith(page))) return null;
   if (!whatsappNumber) return null;
 
   return (
@@ -22,8 +34,13 @@ export default function WhatsAppButton({ className, ...props }: React.HTMLAttrib
       target="_blank"
       rel="noopener noreferrer"
       aria-label={locale === 'ar' ? 'تواصل معنا عبر واتساب' : 'Chat with us on WhatsApp'}
-      className={`${className || ''}`}
-      {...props}
+      className={clsx(
+        // Sticky, not fixed: at the end of the page it stops above the footer instead of
+        // covering its links. The negative margin keeps it from taking up any height.
+        'sticky z-30 -mt-12 mb-0 me-4 self-end md:me-8',
+        // Above the product page's Buy bar, which is only there below `lg`.
+        pathname === PRODUCT_PAGE ? 'bottom-32 lg:bottom-6' : 'bottom-6'
+      )}
     >
       <span className={styles.button}>
         <span className={styles.icon}>

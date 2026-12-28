@@ -1,3 +1,5 @@
+import type { FromPriceFields } from '@/components/ui/from-price';
+
 export type BannerSwiperType = {
     full_path: {
         image: string;
@@ -27,7 +29,7 @@ export type CategoryType = {
     };
 };
 
-export type ProductType = {
+export type ProductType = FromPriceFields & {
     id: number;
     slug: string;
     name: string;

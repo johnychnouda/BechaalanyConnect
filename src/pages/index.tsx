@@ -1,5 +1,7 @@
 import Category from "@/components/categories/category";
+import AccountRow from "@/components/home-page/account-row";
 import HomePageHeader from "@/components/home-page/home-page-header";
+import WhatsAppStrip from "@/components/home-page/whatsapp-strip";
 import Product from "@/components/products/product";
 import PageGrid from "@/components/ui/page-grid";
 import PageLayout from "@/components/ui/page-layout";
@@ -50,7 +52,7 @@ function HomeContent() {
   }
 
   return (
-    <PageLayout className={`flex flex-col min-h-screen gap-16 pb-32`}>
+    <PageLayout className={`flex flex-col min-h-screen gap-8 pb-32`}>
       <SeoHead seo={homepageData?.seo} />
       {/* The homepage had no <h1> at all — the hero banner's rotating title
           (below) is CMS content inside a Swiper carousel, which keeps every
@@ -61,7 +63,8 @@ function HomeContent() {
       <h1 className="sr-only">
         {SITE_NAME[locale === 'ar' ? 'ar' : 'en']}
       </h1>
-      <HomePageHeader bannerSwiper={bannerSwiper} homepageSettings={homepageSettings} />
+      <HomePageHeader bannerSwiper={bannerSwiper} />
+      <AccountRow />
       <section className="flex flex-col gap-20 px-6 md:px-12">
         {/* Categories */}
         {categories.length > 0 && (
@@ -89,6 +92,7 @@ function HomeContent() {
           />
         )}
       </section>
+      <WhatsAppStrip text={homepageSettings?.whatsapp_text} />
     </PageLayout>
   );
 }

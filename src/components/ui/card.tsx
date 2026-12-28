@@ -4,7 +4,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { useRouter } from "next/router";
 import ImageWithFallback from "./image-with-fallback";
-import { formatAmount } from '@/utils/money';
+import FromPrice, { FromPriceFields } from "./from-price";
 
 type CardProps = {
   id: string;
@@ -15,9 +15,11 @@ type CardProps = {
   className?: string;
   imageClassName?: string;
   titleClassName?: string;
-  price?: number;
+  /** Product cards: the listing's price fields. */
+  price?: FromPriceFields;
 };
 
+/** One link: the picture, the name and the price all open the same page. */
 export default function Card({
   title,
   image,
@@ -30,49 +32,38 @@ export default function Card({
 }: CardProps) {
   const { locale } = useRouter();
   return (
-    <div className="flex flex-col items-center">
-      <Link
-        href={href}
+    <Link href={href} className="group flex flex-col items-center rounded-lg">
+      <div
         className={clsx(
-          "block rounded-lg overflow-hidden shadow-md hover:shadow-md hover:border-red-500 border transition-all duration-300 ease-in-out group relative w-full",
+          "relative w-full aspect-[4/3] rounded-lg overflow-hidden shadow-md group-hover:border-red-500 border transition-all duration-300 ease-in-out",
           className
         )}
       >
-        <div className={clsx("relative w-full aspect-[4/3]", className)}>
-          <ImageWithFallback
-            src={image}
-            alt=""
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className={clsx("object-cover rounded-lg transition-transform duration-300 ease-in-out group-hover:scale-105", imageClassName)}
-            loading="lazy"
-            quality={85}
-          />
-          {/* View All Overlay */}
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-90 transition-opacity duration-300 ease-in-out">
-            <div className="absolute inset-0 bg-black bg-opacity-20"></div>
-            <span className="relative text-app-red text-lg font-bold underline z-10">
-              {locale === 'ar'
-                ? (type === 'product' ? 'اشترِ الآن' : 'عرض الكل')
-                : (type === 'product' ? 'Buy Now' : 'View All')}
-            </span>
-          </div>
+        <ImageWithFallback
+          src={image}
+          alt=""
+          fill
+          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+          className={clsx("object-cover rounded-lg transition-transform duration-300 ease-in-out group-hover:scale-105", imageClassName)}
+          loading="lazy"
+          quality={85}
+        />
+        {/* A hover hint for the mouse; the name below is what the link is called. */}
+        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-90 transition-opacity duration-300 ease-in-out">
+          <div className="absolute inset-0 bg-black bg-opacity-20"></div>
+          <span className="relative text-app-red text-lg font-bold underline z-10">
+            {locale === 'ar'
+              ? (type === 'product' ? 'اشترِ الآن' : 'عرض الكل')
+              : (type === 'product' ? 'Buy Now' : 'View All')}
+          </span>
         </div>
-      </Link>
-      {/* Title and Price Container */}
-      <div className={clsx("w-full mt-2 px-2 flex items-center gap-2", type === 'product' ? "justify-between" : "justify-center")}>
-        <h3 className={clsx("font-bold text-gray-800 dark:text-white flex-shrink min-w-0 text-[clamp(10px,3vw,16px)]", titleClassName)}>
+      </div>
+      <div className={clsx("w-full mt-2 px-2 pb-1 flex flex-col gap-0.5", type === 'product' ? "text-start" : "text-center")}>
+        <h3 className={clsx("font-bold text-gray-800 dark:text-white break-words text-[clamp(14px,3.4vw,16px)] leading-snug", titleClassName)}>
           <bdi>{title}</bdi>
         </h3>
-        {type === 'product' && (
-          <span className="font-bold text-app-red flex-shrink-0 text-[clamp(10px,3vw,16px)] ms-1">
-            {
-              price &&
-              `$ ${formatAmount(price)}`
-            }
-          </span>
-        )}
+        {price && <FromPrice product={price} className="text-sm text-gray-600 dark:text-gray-300" />}
       </div>
-    </div>
+    </Link>
   );
-} 
+}

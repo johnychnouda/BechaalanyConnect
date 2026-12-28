@@ -3,6 +3,7 @@ import Modal from "@/components/ui/modal";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/primitives/Button";
 import { Input } from "@/components/ui/primitives/Input";
+import { foldDigits } from "@/utils/lebanese-phone";
 
 interface VerifyEmailModalProps {
   isOpen: boolean;
@@ -23,7 +24,7 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
   });
 
   const onSubmit = (data: { code: string }) => {
-    onVerify(data.code);
+    onVerify(foldDigits(data.code).replace(/\s/g, ''));
   };
 
   return (
@@ -40,8 +41,11 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
       <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
         <Input
           type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          dir="ltr"
           {...register("code", { required: isArabic ? 'رمز التحقق مطلوب' : 'Verification code is required' })}
-          placeholder={isArabic ? 'رمز التحقق' : 'Verification Code'}
+          placeholder="123456"
           aria-label={isArabic ? 'رمز التحقق' : 'Verification Code'}
           invalid={Boolean(errors.code)}
           className="text-center"
@@ -55,8 +59,8 @@ const VerifyEmailModal: React.FC<VerifyEmailModalProps> = ({ isOpen, onClose, on
         </Button>
       </form>
       <div className="w-full text-center mt-4 text-app-black dark:text-white text-base">
-        { isArabic ? 'لم تستلم بريد إلكتروني؟' : "Didn't Receive an Email ? "}
-        {onResend && <button type="button" className="text-app-red font-bold hover:underline" onClick={onResend}>{ isArabic ? 'حاول مرة أخرى' : 'Try Again'}</button>}
+        { isArabic ? 'لم تستلم البريد الإلكتروني؟ ' : "Didn't receive an email? "}
+        {onResend && <button type="button" className="min-h-[44px] text-app-red font-bold hover:underline" onClick={onResend}>{ isArabic ? 'إعادة الإرسال' : 'Resend code'}</button>}
       </div>
     </Modal>
   );

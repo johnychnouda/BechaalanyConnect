@@ -67,14 +67,15 @@ const OrderCodes: React.FC<OrderCodesProps> = ({ htmlContent, className = "" ,lo
                         <button
                             onClick={() => copyToClipboard(code)}
                             className={`
-                flex items-center justify-center w-8 h-8 rounded-md transition-all duration-200
+                flex items-center justify-center w-11 h-11 shrink-0 rounded-md transition-all duration-200
                 ${copiedCode === code
                                     ? 'bg-green-500 text-white'
                                     : 'bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-white'
                                 }
                 opacity-100
               `}
-                            title={copiedCode === code ? "Copied!" : "Copy code"}
+                            aria-label={locale === "en" ? `Copy code ${code}` : `نسخ الرمز ${code}`}
+                            title={locale === "en" ? (copiedCode === code ? "Copied" : "Copy code") : (copiedCode === code ? "تم النسخ" : "نسخ الرمز")}
                         >
                             {copiedCode === code ? (
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

@@ -80,7 +80,7 @@ export default function AboutUs() {
                       <h1 className="text-4xl font-bold text-app-red mb-4">
                         {aboutUsData?.about_page_setting.title}
                       </h1>
-                      <SafeHtml className="text-gray-700 dark:text-white" html={aboutUsData?.about_page_setting.description} />
+                      <SafeHtml className="text-gray-700 dark:text-white leading-7 [&_p]:mb-4" html={aboutUsData?.about_page_setting.description} />
                     </div>
 
                     {/* Contact Us Section */}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Modal from '@/components/ui/modal';
 import { Button } from '@/components/ui/primitives/Button';
-import { formatAmount } from '@/utils/money';
+import { formatPrice } from '@/utils/money';
 
 /** Longer than a double click, shorter than reading the summary. */
 const ARM_DELAY_MS = 600;
@@ -28,7 +28,8 @@ interface ConfirmPurchaseModalProps {
   /** A custom dollar amount is listed in recipientLines and has no quantity or unit price. */
   hideQuantity?: boolean;
   total: number;
-  currentBalance: number;
+  /** null while the balance is not known: no figure is better than one counted from zero. */
+  currentBalance: number | null;
 }
 
 /**
@@ -56,7 +57,6 @@ export default function ConfirmPurchaseModal({
   currentBalance,
 }: ConfirmPurchaseModalProps) {
   const isArabic = locale === 'ar';
-  const resultingBalance = currentBalance - total;
 
   // "Confirm purchase" can open right under the pointer that opened this step ("Buy another"),
   // so the second click of a double click would buy unread.
@@ -92,7 +92,7 @@ export default function ConfirmPurchaseModal({
         ) : (
           <>
             <Row label={isArabic ? 'الكمية' : 'Quantity'} value={String(quantity)} />
-            <Row label={isArabic ? 'سعر الوحدة' : 'Unit price'} value={`$${formatAmount(unitPrice)}`} />
+            <Row label={isArabic ? 'سعر الوحدة' : 'Unit price'} value={formatPrice(unitPrice)} />
           </>
         )}
 
@@ -100,20 +100,22 @@ export default function ConfirmPurchaseModal({
 
         <Row
           label={isArabic ? 'الإجمالي' : 'Total'}
-          value={`$${formatAmount(total)}`}
+          value={formatPrice(total)}
           bold
         />
-        <Row
-          label={isArabic ? 'الرصيد بعد الشراء' : 'Balance after purchase'}
-          value={`$${formatAmount(resultingBalance)}`}
-        />
+        {currentBalance !== null && (
+          <Row
+            label={isArabic ? 'الرصيد بعد الشراء' : 'Balance after purchase'}
+            value={formatPrice(currentBalance - total)}
+          />
+        )}
       </div>
 
       {recipientLines.length > 0 && (
         <p className="w-full text-xs text-gray-600 dark:text-gray-400 mt-3 text-center">
           {isArabic
-            ? 'يرجى التأكد من صحة المستلم أعلاه — لا يمكن التراجع عن الطلب بعد الإرسال.'
-            : "Double-check the recipient above — this can't be undone once submitted."}
+            ? 'يرجى التأكد من صحة المستلم أعلاه. لا يمكن التراجع عن الطلب بعد الإرسال.'
+            : "Double-check the recipient above. This can't be undone once submitted."}
         </p>
       )}
 
@@ -132,14 +134,14 @@ export default function ConfirmPurchaseModal({
 function Row({ label, value, bold, emphasize, ltr }: { label: string; value: string; bold?: boolean; emphasize?: boolean; ltr?: boolean }) {
   return (
     <div className="flex justify-between items-baseline gap-3">
-      <span className="text-gray-600 dark:text-gray-400">{label}</span>
+      <span className="shrink-0 max-w-[50%] text-gray-600 dark:text-gray-400">{label}</span>
       <span
         className={
           emphasize
-            ? 'font-semibold text-app-red text-end break-all'
+            ? 'font-semibold text-app-red min-w-0 text-end [overflow-wrap:anywhere]'
             : bold
             ? 'font-bold text-app-black dark:text-white'
-            : 'text-app-black dark:text-white text-end break-all'
+            : 'text-app-black dark:text-white min-w-0 text-end [overflow-wrap:anywhere]'
         }
       >
         <bdi dir={ltr ? 'ltr' : 'auto'}>{value}</bdi>

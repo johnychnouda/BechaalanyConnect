@@ -4,44 +4,23 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-
-interface Product {
-    id: number;
-    slug: string;
-    name: string;
-    full_path: {
-        image: string | null;
-    }
-
-    subcategory: {
-        slug: string;
-        title: string;
-        category: {
-            slug: string;
-            title: string;
-        }
-    }
-}
+import SearchResultText, { type SearchProduct } from '@/components/ui/search-result-text';
+import { productHref } from '@/utils/product-href';
+import { toMessage } from '@/utils/error-message';
 
 const MAX_RESULTS = 6;
 // The API requires at least 2 characters (a 1-character term matched most of the
 // catalogue), so a shorter term shows nothing rather than a validation error.
 const MIN_CHARACTERS = 2;
 
-const productHref = (product: Product) => {
-    const category = product.subcategory?.category?.slug;
-    const subcategory = product.subcategory?.slug;
-    return category && subcategory && product.slug
-        ? `/categories/${category}/${subcategory}/${product.slug}`
-        : `/products/coming-soon?product=${encodeURIComponent(product.slug || String(product.id))}`;
-};
-
 /** Mounted only while open; see header.tsx. */
 function SearchModal({ onClose }: { onClose: () => void }) {
     const [searchTerm, setSearchTerm] = useState('');
-    const [results, setResults] = useState<Product[]>([]);
+    const [results, setResults] = useState<SearchProduct[]>([]);
     const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
+    const [failure, setFailure] = useState<unknown>(null);
+    const failed = failure !== null;
+    const [attempt, setAttempt] = useState(0);
     const router = useRouter();
     const { locale = 'en' } = router;
     const audienceKey = useCatalogAudienceKey();
@@ -54,7 +33,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
 
     // Debounce search
     useEffect(() => {
-        setFailed(false);
+        setFailure(null);
         if (!searchable) {
             setResults([]);
             setLoading(false);
@@ -65,15 +44,15 @@ function SearchModal({ onClose }: { onClose: () => void }) {
         let current = true;
         const handler = setTimeout(() => {
             searchProducts(locale, term)
-                .then((data: Product[]) => { if (current) setResults(data); })
-                .catch(() => { if (current) setFailed(true); })
+                .then((data: SearchProduct[]) => { if (current) setResults(data); })
+                .catch((err) => { if (current) setFailure(err); })
                 .finally(() => { if (current) setLoading(false); });
         }, 400);
         return () => {
             current = false;
             clearTimeout(handler);
         };
-    }, [term, searchable, audienceKey, locale]);
+    }, [term, searchable, audienceKey, locale, attempt]);
 
     const openResultsPage = (e?: React.FormEvent) => {
         e?.preventDefault();
@@ -100,7 +79,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                     <input
                         type="search"
                         enterKeyHint="search"
-                        className="w-full p-2 border border-gray-300 rounded mb-4 focus:outline-none focus:ring-2 focus:ring-app-red dark:bg-background-dark"
+                        className="w-full min-h-[44px] p-2 border border-gray-300 rounded placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-white mb-4 focus:outline-none focus:ring-2 focus:ring-app-red dark:bg-background-dark"
                         placeholder={isArabic ? 'ابحث عن منتجات...' : 'Search products...'}
                         aria-label={isArabic ? 'ابحث عن منتجات' : 'Search products'}
                         value={searchTerm}
@@ -111,16 +90,24 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                     {loading && <div className="text-center text-gray-600 dark:text-gray-300">{isArabic ? 'جاري التحميل...' : 'Loading...'}</div>}
                     {failed && (
                         <div className="text-center text-red-600 dark:text-red-400" role="alert">
-                            {isArabic ? 'تعذر تحميل نتائج البحث. حاول مرة أخرى.' : 'We could not load the results. Please try again.'}
+                            <p>{toMessage(failure, locale)}</p>
+                            <button type="button" onClick={() => setAttempt(n => n + 1)} className="min-h-[44px] px-4 font-semibold underline">
+                                {isArabic ? 'إعادة المحاولة' : 'Try again'}
+                            </button>
                         </div>
                     )}
                     {!loading && !failed && searchable && results.length === 0 && (
-                        <div className="text-center text-gray-600 dark:text-gray-300">{isArabic ? 'لا توجد نتائج.' : 'No results found.'}</div>
+                        <div className="text-center text-gray-600 dark:text-gray-300">
+                            <p>{isArabic ? 'لا توجد نتائج. جرّب كلمة أقصر.' : 'No results. Try a shorter word.'}</p>
+                            <Link href="/categories" onClick={onClose} className="inline-flex min-h-[44px] items-center font-semibold text-app-red underline">
+                                {isArabic ? 'تصفح الفئات' : 'Browse categories'}
+                            </Link>
+                        </div>
                     )}
                 </div>
                 {!loading && !failed && searchable && results.length > 0 && (
                     <>
-                        <ul className="max-h-64 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+                        <ul className="max-h-[50vh] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
                             {results.slice(0, MAX_RESULTS).map(product => (
                                 <li key={product.id}>
                                     <Link
@@ -128,7 +115,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                                         onClick={onClose}
                                         className="block py-2 px-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                                     >
-                                        <bdi>{product.name}</bdi>
+                                        <SearchResultText product={product} />
                                     </Link>
                                 </li>
                             ))}
@@ -136,10 +123,10 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                         {results.length > MAX_RESULTS && (
                             <button
                                 type="button"
-                                className="mt-4 w-full bg-app-red text-white py-2 rounded hover:bg-app-red-hover transition"
+                                className="mt-4 w-full min-h-[44px] bg-app-red text-white py-2 rounded hover:bg-app-red-hover transition"
                                 onClick={() => openResultsPage()}
                             >
-                                {isArabic ? 'عرض الكل' : 'View All'}
+                                {isArabic ? 'عرض كل النتائج' : 'View all results'}
                             </button>
                         )}
                     </>

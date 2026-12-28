@@ -3,9 +3,8 @@ import CustomDropdown from "@/components/ui/custom-dropdown";
 import GoogleButton from "@/components/ui/google-button";
 import VerifyEmailModal from "@/components/ui/verify-email-modal";
 import { useRouter } from "next/router";
-import { useLanguage } from "@/hooks/use-language";
 import { useAuth } from "@/context/AuthContext";
-import { useForm, FieldValues } from "react-hook-form";
+import { Controller, useForm, FieldValues } from "react-hook-form";
 import { authService } from "@/services/auth.service";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { getErrorMessage } from "@/utils/getErrorMessage";
@@ -15,60 +14,13 @@ import PageLayout from "@/components/ui/page-layout";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
 import { Input } from "@/components/ui/primitives/Input";
-
-function EyeIcon({ open }: { open: boolean }) {
-  return open ? (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-5 h-5 transition-transform duration-200 hover:scale-110"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ) : (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-5 h-5 transition-transform duration-200 hover:scale-110"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-      <line x1="1" y1="1" x2="23" y2="23" />
-    </svg>
-  );
-}
-
-/** Show/hide toggle for a password field — a real, focusable, keyboard-operable
- *  button. This used to be a `<div onClick>` for both password fields on this
- *  page (signin.tsx's equivalent did it correctly as a <button>, so this
- *  brings the two in line). */
-function PasswordToggle({ shown, onClick }: { shown: boolean; onClick: () => void }) {
-  const { isRTL } = useLanguage();
-  return (
-    <button
-      type="button"
-      className="absolute right-4 rtl:left-4 rtl:right-auto top-1/2 -translate-y-1/2 p-1 rounded-full text-app-red hover:bg-app-red/10 transition-colors duration-200"
-      onClick={onClick}
-      aria-label={isRTL ? (shown ? "إخفاء كلمة المرور" : "إظهار كلمة المرور") : shown ? "Hide password" : "Show password"}
-    >
-      <EyeIcon open={shown} />
-    </button>
-  );
-}
+import PasswordInput from "@/components/ui/password-input";
+import { isStrongPassword, passwordRuleMessage } from "@/utils/password";
 
 export default function SignupPage() {
   const router = useRouter();
   const isArabic = router.locale === "ar";
+  const t = (en: string, ar: string) => (isArabic ? ar : en);
   const { login, loginWithGoogle } = useAuth();
   const [error, setError] = useState("");
   const [showVerify, setShowVerify] = useState(false);
@@ -77,8 +29,6 @@ export default function SignupPage() {
   const [verifyError, setVerifyError] = useState("");
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [success, setSuccess] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const { generalData } = useGlobalContext();
@@ -89,7 +39,7 @@ export default function SignupPage() {
     register,
     handleSubmit,
     reset,
-    setValue,
+    control,
     watch,
     formState: { errors },
   } = useForm();
@@ -108,10 +58,6 @@ export default function SignupPage() {
       return digits.length >= 8 && digits.length <= 10;
     }
     return digits.length >= 7;
-  };
-
-  const validatePassword = (password: string) => {
-    return /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{8,}$/.test(password);
   };
 
   const onSubmit = async (data: FieldValues) => {
@@ -135,7 +81,7 @@ export default function SignupPage() {
       setRegPassword(data.password);
       reset();
     } catch (err) {
-      setError(getErrorMessage(err, "Registration failed. Please try again."));
+      setError(getErrorMessage(err, t("We could not create your account. Please try again.", "تعذر إنشاء حسابك. يرجى المحاولة مرة أخرى.")));
     } finally {
       setSubmitLoading(false);
     }
@@ -156,12 +102,12 @@ export default function SignupPage() {
         } catch (loginErr) {
           console.error("Auto-login failed:", loginErr);
           setSuccess(locale === "ar" ? "تم التحقق من البريد الإلكتروني بنجاح! يرجى تسجيل الدخول." : "Account verified successfully! Please log in.");
-          router.push("/auth/signin");
+          router.push("/auth/signin?notice=email-verified");
         }
       }
     } catch (err) {
       setVerifyLoading(false);
-      setVerifyError((err as Error)?.message || "Invalid verification code. Please try again.");
+      setVerifyError(getErrorMessage(err, t("Invalid verification code. Please try again.", "رمز التحقق غير صحيح. يرجى المحاولة مرة أخرى.")));
       return;
     }
     setVerifyLoading(false);
@@ -172,7 +118,7 @@ export default function SignupPage() {
     try {
       await loginWithGoogle();
     } catch (err) {
-      setError((err as Error)?.message || "Google signup failed. Please try again.");
+      setError(getErrorMessage(err, t("Google sign-up failed. Please try again.", "فشل التسجيل عبر Google. يرجى المحاولة مرة أخرى.")));
     }
   };
 
@@ -183,7 +129,7 @@ export default function SignupPage() {
       setSuccess(locale === "ar" ? "تم إعادة إرسال رمز التحقق بنجاح." : "Verification code resent successfully.");
       setTimeout(() => setSuccess(""), 4000);
     } catch (err) {
-      setVerifyError((err as Error)?.message || "Network error. Please try again.");
+      setVerifyError(getErrorMessage(err, t("Could not resend the code. Please try again.", "تعذر إعادة إرسال الرمز. يرجى المحاولة مرة أخرى.")));
       setSuccess("");
     }
   };
@@ -204,12 +150,12 @@ export default function SignupPage() {
 
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
               {error && (
-                <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-xs sm:text-sm font-semibold" role="alert">
+                <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-sm font-semibold" role="alert">
                   {error}
                 </div>
               )}
               {success && (
-                <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-xs sm:text-sm font-semibold" role="status">
+                <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
                   {success}
                 </div>
               )}
@@ -217,7 +163,7 @@ export default function SignupPage() {
               <form
                 className="w-full flex flex-col gap-4"
                 onSubmit={handleSubmit(onSubmit)}
-                autoComplete="off"
+                noValidate
               >
                 <FormField
                   label={generalData?.logging_page_settings.username_placeholder || (isArabic ? "اسم المستخدم" : "Username")}
@@ -225,34 +171,35 @@ export default function SignupPage() {
                 >
                   <Input
                     type="text"
-                    {...register("username", { required: locale === "ar" ? "يجب أن يكون لديك اسم مستخدم" : "Username is required" })}
+                    autoComplete="username"
+                    {...register("username", { required: t("Username is required.", "اسم المستخدم مطلوب.") })}
                     className="text-start"
                   />
                 </FormField>
 
-                <CustomDropdown
-                  options={countries.map(c => c.title)}
-                  value={countries.find(c => c.slug === watch("country"))?.title || ""}
-                  onChange={(val) => {
-                    const selected = countries.find(c => c.title === val);
-                    setValue("country", selected?.slug || "", { shouldValidate: true });
-                  }}
-                  placeholder={generalData?.logging_page_settings.country_placeholder || (isArabic ? "البلد" : "Country")}
-                />
-                <input
-                  type="hidden"
-                  {...register("country", { required: locale === "ar" ? "يجب أن يكون لديك بلد" : "Country is required" })}
+                <Controller
                   name="country"
+                  control={control}
+                  defaultValue=""
+                  rules={{ required: t("Country is required.", "البلد مطلوب.") }}
+                  render={({ field }) => (
+                    <CustomDropdown
+                      ref={field.ref}
+                      label={generalData?.logging_page_settings.country_placeholder || t("Country", "البلد")}
+                      placeholder={t("Choose a country", "اختر البلد")}
+                      options={countries.map(c => ({ value: c.slug, label: c.title }))}
+                      value={field.value}
+                      onChange={field.onChange}
+                      error={errors.country?.message as string}
+                    />
+                  )}
                 />
-                {errors.country && (
-                  <span className="text-xs text-red-600 dark:text-red-400" role="alert">{errors.country.message as string}</span>
-                )}
 
                 <FormField
                   label={generalData?.logging_page_settings.phone_number_placeholder || (isArabic ? "رقم الهاتف" : "Phone Number")}
                   error={errors.phone?.message as string}
                 >
-                  <div className="flex rtl:flex-row-reverse items-center border border-app-red rounded-full px-4 py-2 bg-transparent focus-within:ring-2 focus-within:ring-app-red">
+                  <div className="flex rtl:flex-row-reverse items-center min-h-[44px] border border-app-red rounded-full px-4 py-2 bg-transparent focus-within:ring-2 focus-within:ring-app-red">
                     <div className="flex rtl:flex-row-reverse items-center mr-2 rtl:ml-2 rtl:mr-0">
                       <span className="text-app-red text-base rtl:text-left" dir="ltr">
                         {phonePrefix || "+"}
@@ -260,11 +207,16 @@ export default function SignupPage() {
                     </div>
                     <input
                       type="tel"
+                      autoComplete="tel-national"
                       {...register("phone", {
-                        required: locale === "ar" ? "يجب أن يكون لديك رقم هاتف" : "Phone number is required",
-                        validate: (val: string) => validatePhone(val) || `${locale === "ar" ? "يرجى إدخال رقم هاتف صالح" : "Please enter a valid phone number"} ${country ? `for ${countries.find(c => c.slug === country)?.title}` : ''}`,
+                        required: t("Phone number is required.", "رقم الهاتف مطلوب."),
+                        validate: (val: string) => {
+                          if (!country) return t("Choose your country first.", "اختر البلد أولاً.");
+                          const name = countries.find(c => c.slug === country)?.title;
+                          return validatePhone(val) || t(`Please enter a valid phone number for ${name}.`, `يرجى إدخال رقم هاتف صالح في ${name}.`);
+                        },
                       })}
-                      className="w-full outline-none text-base text-app-black dark:text-white bg-transparent placeholder:text-neutral-400 text-start"
+                      className="w-full outline-none text-base text-app-black dark:text-white bg-transparent text-start"
                     />
                   </div>
                 </FormField>
@@ -275,8 +227,9 @@ export default function SignupPage() {
                 >
                   <Input
                     type="email"
+                    autoComplete="email"
                     {...register("email", {
-                      required: locale === "ar" ? "يجب أن يكون لديك بريد إلكتروني" : "Email is required",
+                      required: t("Email is required.", "البريد الإلكتروني مطلوب."),
                       pattern: {
                         value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
                         message: locale === "ar" ? "يرجى إدخال عنوان بريد إلكتروني صالح (مثال: user@example.com)." : "Please enter a valid email address (e.g. user@example.com).",
@@ -287,41 +240,34 @@ export default function SignupPage() {
                 </FormField>
 
                 <FormField
-                  label={generalData?.logging_page_settings.password_placeholder || (isArabic ? "كلمة المرور" : "Password")}
+                  label={generalData?.logging_page_settings.password_placeholder || t("Password", "كلمة المرور")}
+                  hint={passwordRuleMessage(locale)}
                   error={errors.password?.message as string}
                 >
-                  <div className="relative">
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      {...register("password", {
-                        required: locale === "ar" ? "يجب أن يكون لديك كلمة مرور" : "Password is required",
-                        validate: (val: string) => validatePassword(val) || (locale === "ar" ? "يجب أن تكون كلمة المرور على الأقل 8 أحرف, تحتوي على 1 حرف كبير, 1 رقم, و 1 حرف خاص." : "Password must be at least 8 characters, include 1 uppercase letter, 1 number, and 1 special character."),
-                      })}
-                      className="pr-12 rtl:pl-12 rtl:pr-4"
-                    />
-                    <PasswordToggle shown={showPassword} onClick={() => setShowPassword(!showPassword)} />
-                  </div>
+                  <PasswordInput
+                    autoComplete="new-password"
+                    {...register("password", {
+                      required: t("Password is required.", "كلمة المرور مطلوبة."),
+                      validate: (val: string) => isStrongPassword(val) || passwordRuleMessage(locale),
+                    })}
+                  />
                 </FormField>
 
                 <FormField
-                  label={generalData?.logging_page_settings.confirm_password_placeholder || (isArabic ? "تأكيد كلمة المرور" : "Confirm Password")}
+                  label={generalData?.logging_page_settings.confirm_password_placeholder || t("Confirm password", "تأكيد كلمة المرور")}
                   error={errors.confirmPassword?.message as string}
                 >
-                  <div className="relative">
-                    <Input
-                      type={showConfirmPassword ? "text" : "password"}
-                      {...register("confirmPassword", {
-                        required: locale === "ar" ? "يرجى التأكد من كلمة المرور" : "Please confirm your password",
-                        validate: (val: string) => val === watch("password") || (locale === "ar" ? "كلمات المرور غير متطابقة." : "Passwords do not match."),
-                      })}
-                      className="pr-12 rtl:pl-12 rtl:pr-4"
-                    />
-                    <PasswordToggle shown={showConfirmPassword} onClick={() => setShowConfirmPassword(!showConfirmPassword)} />
-                  </div>
+                  <PasswordInput
+                    autoComplete="new-password"
+                    {...register("confirmPassword", {
+                      required: t("Please confirm your password.", "يرجى تأكيد كلمة المرور."),
+                      validate: (val: string) => val === watch("password") || t("Passwords do not match.", "كلمتا المرور غير متطابقتين."),
+                    })}
+                  />
                 </FormField>
 
                 <Button type="submit" loading={submitLoading} size="lg" fullWidth className="mt-4">
-                  {generalData?.logging_page_settings.sign_up_button || "CREATE ACCOUNT"}
+                  {generalData?.logging_page_settings.sign_up_button || t("Create account", "إنشاء حساب")}
                 </Button>
 
                 <div className="relative w-full my-4">
@@ -329,10 +275,10 @@ export default function SignupPage() {
                     <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
                   </div>
                   <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                    <span className="px-2 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300">
                       {
                         locale === "ar" ?
-                          "او استمرار ب"
+                          "أو المتابعة باستخدام"
                           :
                           "Or continue with"
                       }
@@ -341,7 +287,7 @@ export default function SignupPage() {
                 </div>
               </form>
 
-              <GoogleButton text={generalData?.logging_page_settings.google_button || "SIGNUP WITH GOOGLE"} onClick={handleGoogleSignup} locale={locale} />
+              <GoogleButton text={generalData?.logging_page_settings.google_button || t("Sign up with Google", "التسجيل عبر Google")} onClick={handleGoogleSignup} locale={locale} />
 
               <div className="flex items-center justify-center gap-1 mt-6">
                 <div className="text-center text-app-black dark:text-white text-sm sm:text-base">

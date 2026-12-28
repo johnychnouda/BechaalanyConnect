@@ -33,7 +33,8 @@ export default function LanguageThemeSwitcher({ isMobileMenu, setIsMobileMenuOpe
               aria-current={isActive ? "true" : undefined}
               onClick={() => changeLocale(code)}
               className={clsx(
-                "text-[14px] rounded-sm px-0.5 underline-offset-4",
+                "text-[14px] rounded-sm underline-offset-4",
+                isMobileMenu ? "min-h-[44px] px-3" : "px-0.5",
                 isActive && "font-bold underline",
                 !isMobileMenu && "text-app-white focus-visible:outline-white",
                 isMobileMenu && (isActive ? "text-app-red" : "text-app-black dark:text-app-white")

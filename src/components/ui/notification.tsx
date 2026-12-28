@@ -19,7 +19,7 @@ const Notification: React.FC<NotificationProps> = ({ count = 0, onClick }) => {
         onClick={onClick}
         aria-label={count > 0 ? `${label} (${count})` : label}
       >
-        <div className={`bell-container${count > 0 ? ' shake-infinite' : ''}`}>
+        <div className={`bell-container${count > 0 ? ' ring-once' : ''}`}>
           <div className="bell" />
         </div>
         {count > 0 && <span className="notification-badge">{count > 99 ? '99+' : count}</span>}
@@ -73,17 +73,19 @@ const StyledWrapper = styled.div`
   }
   .notification-badge {
     color: white;
-    font-size: 10px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+    font-size: 12px;
+    line-height: 1;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
     background-color: #d63224;
     position: absolute;
     /* Logical, not "right": this is styled-components so the rtl: Tailwind
        variant cannot reach it, and the badge stayed on the visual right of the
        bell in Arabic instead of mirroring with the rest of the header. */
-    inset-inline-end: 8px;
-    top: 8px;
+    inset-inline-end: 2px;
+    top: 3px;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -103,8 +105,15 @@ const StyledWrapper = styled.div`
   .notification:hover > .bell-container {
     animation: bell-animation 650ms ease-out 0s 1 normal both;
   }
-  .shake-infinite {
-    animation: bell-animation 0.7s ease-in-out 0s infinite both;
+  /* Rings once when the page loads with something unread; the badge does the rest. */
+  .ring-once {
+    animation: bell-animation 0.7s ease-in-out 0s 1 both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring-once,
+    .notification:hover > .bell-container {
+      animation: none;
+    }
   }
   @keyframes bell-animation {
     20% {

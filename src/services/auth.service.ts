@@ -1,6 +1,6 @@
 import api from '@/utils/api';
 import { signIn, signOut, getSession } from 'next-auth/react';
-import { getErrorMessage } from '@/utils/getErrorMessage';
+import { toMessage } from '@/utils/error-message';
 
 export interface LoginCredentials {
   email: string;
@@ -182,7 +182,7 @@ class AuthService {
   private handleError(error: unknown): Error {
     if (error) {
       // `error` is an object ({ message, code, … }); passing it to Error() printed "[object Object]".
-      return new Error(getErrorMessage(error));
+      return new Error(toMessage(error, typeof document === 'undefined' ? undefined : document.documentElement.lang));
     }
     return new Error('An unexpected error occurred');
   }

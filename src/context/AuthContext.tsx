@@ -12,6 +12,8 @@ import { creditsService } from '@/services/credits.service';
 import { fetchCurrentUser } from '@/services/api.service';
 
 export interface Order {
+  /** Why staff rejected it, when they said. Null for every other order. */
+  rejected_reason?: string | null;
   id: number;
   cms_draft_flag: number;
   users_id: number;
@@ -76,6 +78,8 @@ interface UserType {
    *  the user_types relation stops being eager-loaded again. */
   user_types_id: number | null;
   verification_status: 'unsubmitted' | 'pending' | 'approved' | 'rejected';
+  /** What staff wrote when they rejected the ID documents. */
+  rejection_reason: string | null;
   /** Admin-granted reseller API access (users.api_enabled) — shows the API keys page. */
   api_enabled: boolean;
 }
@@ -106,7 +110,7 @@ interface AuthContextType {
 }
 
 // Cached answers that belong to one customer.
-const USER_QUERY_KEYS = ['user-profile', 'user-order', 'user-order-usage', 'notifications', 'api-keys', 'two-factor-status'];
+const USER_QUERY_KEYS = ['user-profile', 'user-order', 'user-order-usage', 'account-activity', 'notifications', 'api-keys', 'two-factor-status'];
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -228,6 +232,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       received_amount: Number(profile?.received_amount ?? pu?.received_amount ?? 0) || 0,
       orders: profile?.orders || [],
       verification_status: (pu?.verification_status || sessionUser?.verification_status || 'unsubmitted'),
+      rejection_reason: pu?.rejection_reason || null,
       api_enabled: Boolean(pu?.api_enabled),
     };
   }, [status, sessionUser, profile]);

@@ -9,7 +9,9 @@ import Card from '@/components/ui/card';
 import ImageWithFallback from '@/components/ui/image-with-fallback';
 import { fetchProductDetails, saveOrder } from '@/services/api.service';
 import { clearOrderKey, orderKeyFor } from '@/utils/order-key';
-import ComingSoon from '@/components/ui/coming-soon';
+import CatalogEmpty from '@/components/ui/catalog-empty';
+import type { FromPriceFields } from '@/components/ui/from-price';
+import { productHref } from '@/utils/product-href';
 import { useAuth } from '@/context/AuthContext';
 import { catalogKey, useCatalogData, type CatalogProps } from '@/hooks/use-catalog-data';
 import { loadCatalog } from '@/lib/server-catalog';
@@ -37,7 +39,7 @@ import { parseLebanesePhone } from "@/utils/lebanese-phone";
 import { amountSpecOf, amountTotal, fromCents, toCents } from "@/utils/amount-input";
 import { ErrorState } from "@/components/ui/primitives/ErrorState";
 import { Skeleton, SkeletonText } from "@/components/ui/primitives/Skeleton";
-import { formatAmount } from '@/utils/money';
+import { formatAmount, formatPrice } from '@/utils/money';
 import { InputSpec, PRIMARY_PHONE, PRIMARY_USER, inputsFor, purchaseIdentity, textFor, validateInput } from '@/utils/recipient-inputs';
 
 interface ProductVariation {
@@ -102,8 +104,16 @@ interface Product {
   full_path: {
     image: string | null;
   }
-  related_products: Product[];
+  related_products: RelatedProduct[];
   product_type_id: number;
+}
+
+interface RelatedProduct extends FromPriceFields {
+  id: number;
+  name: string;
+  slug: string;
+  full_path: { image: string | null };
+  subcategory?: { slug?: string; category?: { slug?: string } | null } | null;
 }
 
 // Type for the selected amount/variation
@@ -135,7 +145,7 @@ interface ProductData {
 
 // Constants, so an empty list is the same list on every render.
 const NO_VARIATIONS: ProductVariation[] = [];
-const NO_PRODUCTS: Product[] = [];
+const NO_PRODUCTS: RelatedProduct[] = [];
 
 /** The quantity a variation starts at: its minimum, or 1 when only one can be bought. */
 const startQuantity = (amount: { maxQty?: number | null; minQty?: number } | null): number =>
@@ -181,11 +191,16 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     return spec ? { [spec.key]: String(spec.range.min) } : {};
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
-  // The input the server refused. Focused from an effect, because closing the confirmation
-  // first gives the focus back to the Buy button. An object, so a second refusal counts too.
+  // The input to correct: missing or wrong when Buy was pressed, or refused by the server.
+  // Focused from an effect, because closing the confirmation first gives the focus back to the
+  // Buy button. An object, so a second refusal counts too.
   const [refusedInput, setRefusedInput] = useState<{ key: string } | null>(null);
   useEffect(() => {
-    if (refusedInput) document.getElementById(refusedInput.key)?.focus();
+    if (!refusedInput) return;
+    const input = document.getElementById(refusedInput.key);
+    input?.focus({ preventScroll: true });
+    // Centred, so neither the header nor the mobile Buy bar covers it.
+    input?.scrollIntoView({ block: 'center' });
   }, [refusedInput]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   // The order the server already had for this purchase (its first reply was lost).
@@ -242,6 +257,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   // may be empty mid-edit). `quantity` holds the parsed coin count.
   const [coinInput, setCoinInput] = useState(() => String(startQuantity(selectedAmount)));
 
+  // What is in the quantity field while it is being edited; null shows `quantity`. Correcting
+  // on every key made "25" impossible to type when the smallest order is 10.
+  const [quantityText, setQuantityText] = useState<string | null>(null);
+
   // Some variations are sold one at a time — the supplier's purchase endpoint has
   // no quantity parameter (usharez allocates exactly one quota bundle), so an order
   // for 2 is accepted and charged here, rejected upstream, then auto-refunded. Reset
@@ -257,6 +276,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     const start = startQuantity({ maxQty: selectedMaxQty, minQty: selectedMinQty });
     setQuantity(start);
     setCoinInput(String(start));
+    setQuantityText(null);
   }, [selectedId, selectedMaxQty, selectedMinQty]);
 
   // Custom dollar amount (Alfa / touch credit): start at the smallest amount. Keyed on
@@ -445,9 +465,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
         <div className="w-full px-4 md:px-12 mb-4">
           <BackButton label={generalData?.settings.back_button_label} href={single || subcategoryHidden ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}`} />
         </div>
-        <div className="flex items-center justify-center h-64">
-          <ComingSoon />
-        </div>
+        <CatalogEmpty name={product?.name} />
       </PageLayout>
     );
   }
@@ -495,6 +513,16 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     isCoin && a.isCustomAmount
       ? `${counterRows > 1 ? a.amount : locale === 'ar' ? 'مبلغ مخصص' : 'Custom amount'}${a.maxQty != null ? ` (${fmt(a.minQty)} - ${fmt(a.maxQty)} ${coinUnitLabel})` : ''}`
       : a.amount;
+  const pricesHidden = Boolean(user) && !isApproved;
+  // Beside each option in the list. None for a typed dollar amount, whose own price is never
+  // charged, and none for an account that is not approved yet.
+  const optionPrice = (a: SelectedAmount): string | null => {
+    if (pricesHidden || a.price <= 0 || customAmounts.includes(a)) return null;
+    if (!isProrated) return formatPrice(a.price);
+    const unit = a.unitAmount && a.unitAmount > 0 ? a.unitAmount : 1;
+    if (isSocial || a.isCustomAmount) return `${formatPrice(a.price)} ${locale === 'ar' ? 'لكل' : 'per'} ${fmt(unit)}`;
+    return formatPrice(Math.ceil(Number(((a.price * a.minQty) / unit * 1000).toFixed(6))) / 1000);
+  };
   // Shown live under the coin field and blocks Buy — nothing is silently clamped.
   const coinError = !showCounter
     ? undefined
@@ -527,8 +555,9 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   // page load — and a permanent one if the fetch failed outright (React Query's
   // retry: 1 gives up, and nothing ever set the balance after that).
   const cannotAfford = Boolean(user) && balanceStatus === 'known' && currentBalance < total;
+  const needsCredits = isApproved && cannotAfford;
+  const addCreditsLabel = locale === 'ar' ? 'إضافة رصيد' : 'Add credits';
   const balanceCheckFailed = Boolean(user) && balanceStatus === 'error';
-  const coinAmount = showCounter ? quantity : 0;
 
   // Everything checkout asks for on this variation, and helpers to read/write each value.
   // Links render in their own block above the counter, so they are filtered out of the
@@ -592,7 +621,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     // Validate required fields based on product type. Used to be a toast on
     // submit with no indication of which field was wrong until it fired;
     // these are now inline errors on the field itself.
-    if (coinError || amountError) return;
+    if (coinError) {
+      setRefusedInput({ key: 'coin_amount' });
+      return;
+    }
 
     const errors: Record<string, string | undefined> = {};
     for (const spec of inputSpecs) {
@@ -603,7 +635,12 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
       }
     }
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    // `amountError` also covers an amount that is well formed but not on sale right now.
+    const wrong = inputSpecs.find((spec) => errors[spec.key] || (spec === amountSpec && amountError));
+    if (wrong) {
+      setRefusedInput({ key: wrong.key });
+      return;
+    }
 
     setShowConfirmModal(true);
   };
@@ -654,13 +691,14 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
 
       showSuccess(locale === 'en' ? 'Order placed successfully!' : 'تم وضع الطلب بنجاح!');
       // Deduct amount from credits store for immediate UI feedback
-      const productName = selectedProductVariation?.name || product?.name || 'Product';
-      const orderDetail = amountSpec
-        ? `$${recipientFields[amountSpec.key]}`
-        : showCounter
-        ? `${coinAmount.toLocaleString(locale)} ${isCoin ? selectedAmount.unitLabel || '' : ''}`.trim()
-        : `Qty: ${quantity}`;
-      deductFromBalance(total, `Purchase of ${productName} (${orderDetail}) for $${formatAmount(total)}`);
+      const boughtName = isolate([product?.name, selectedAmount.amount].filter(Boolean).join(' - '));
+      deductFromBalance(total, {
+        title: locale === 'ar' ? 'تم استلام طلبك' : 'Order placed',
+        description: locale === 'ar'
+          ? `${boughtName}، المجموع ${isolate(formatPrice(total))}`
+          : `${boughtName}, total ${formatPrice(total)}`,
+        href: placedOrder?.id ? `/account-dashboard/my-orders/${placedOrder.id}` : undefined,
+      });
       // Then the real figure. It also drops a profile reply that left before the order did and
       // would put the old balance back.
       refreshUserData(true);
@@ -776,14 +814,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
               className="w-full flex flex-col gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 sm:p-6 bg-white dark:bg-background-dark"
             >
               <div>
-                {/* The visible heading below is the selected *variation*'s
-                    name/amount (e.g. a specific top-up size) — that's the
-                    right thing to show prominently here, but it meant the
-                    product's own name never appeared as a heading anywhere
-                    on the page. A visually-hidden real <h1> carries that
-                    without changing what's shown. */}
-                {product?.name && <h1 className="sr-only"><bdi>{product.name}</bdi></h1>}
-                <div className="text-[28px] sm:text-[32px] font-bold text-app-red leading-tight" role="heading" aria-level={2}><bdi>{selectedAmount.amount}</bdi></div>
+                <h1 className="text-[28px] sm:text-[32px] font-bold text-app-red leading-tight break-words"><bdi>{product?.name}</bdi></h1>
+                {selectedAmount.amount !== product?.name && (
+                  <p className="mt-1 text-lg font-semibold text-black dark:text-white"><bdi>{selectedAmount.amount}</bdi></p>
+                )}
                 {product?.description && (
                   <p className="text-gray-700 text-[15px] mt-2 dark:text-white">{product.description}</p>
                 )}
@@ -853,10 +887,11 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                           type="button"
                           role="option"
                           aria-selected={amount.id === selectedAmount.id}
-                          className={`text-start px-4 py-2 text-[16px] font-normal uppercase cursor-pointer ${amount.id === selectedAmount.id ? 'bg-app-red/10 text-black dark:text-white font-bold' : 'text-black dark:text-white'} hover:bg-app-red/20 transition-all rounded-[8px]`}
+                          className={`flex min-h-[44px] items-center justify-between gap-3 text-start px-4 py-2 text-[16px] font-normal cursor-pointer ${amount.id === selectedAmount.id ? 'bg-app-red/10 text-black dark:text-white font-bold' : 'text-black dark:text-white'} hover:bg-app-red/20 transition-all rounded-[8px]`}
                           onClick={() => { setChosenId(amount.id); setDropdownOpen(false); dropdownTriggerRef.current?.focus(); }}
                         >
-                          <bdi>{amountLabel(amount)}</bdi>
+                          <bdi className="uppercase">{amountLabel(amount)}</bdi>
+                          {optionPrice(amount) && <bdi className="shrink-0 text-sm font-semibold text-app-red">{optionPrice(amount)}</bdi>}
                         </button>
                       ))}
                     </div>
@@ -871,7 +906,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                         key={amount.id}
                         type="button"
                         onClick={() => setChosenId(amount.id)}
-                        className="rounded-full border border-app-red px-3 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
+                        className="min-h-[44px] rounded-full border border-app-red px-4 py-1.5 font-semibold text-app-red hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red"
                       >
                         <bdi>{amount.amount}</bdi>
                       </button>
@@ -1011,8 +1046,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                   <div role="group" aria-label={generalData?.settings.quantity} className="flex items-center border border-app-red rounded-full px-2 py-1 w-full bg-white dark:bg-background-dark justify-between min-w-[160px]">
                     <button
                       aria-label={locale === 'ar' ? 'إنقاص الكمية' : 'Decrease quantity'}
-                      className="w-9 h-9 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                      onClick={() => setQuantity(q => Math.max(selectedAmount.minQty, q - 1))}
+                      className="w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      onClick={() => { setQuantityText(null); setQuantity(q => Math.max(selectedAmount.minQty, q - 1)); }}
                       disabled={quantity <= selectedAmount.minQty}
                       type="button"
                     >-</button>
@@ -1021,23 +1056,30 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                         when the variation's maxQty was lower. Direct entry
                         plus a real clamp fixes both. */}
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
-                      min={selectedAmount.minQty}
-                      max={selectedAmount.maxQty ?? undefined}
-                      value={quantity}
+                      autoComplete="off"
+                      value={quantityText ?? quantity}
+                      // `quantity`, the total and the confirmation are always a quantity that can
+                      // be ordered; the field itself is corrected when the customer leaves it.
+                      onBlur={() => setQuantityText(null)}
                       onChange={(e) => {
-                        const parsed = parseInt(e.target.value, 10);
+                        const digits = e.target.value
+                          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                          .replace(/\D/g, '')
+                          .slice(0, 6);
+                        setQuantityText(digits);
+                        const parsed = parseInt(digits, 10);
                         if (!Number.isFinite(parsed)) return;
                         setQuantity(Math.min(selectedAmount.maxQty ?? Infinity, Math.max(selectedAmount.minQty, parsed)));
                       }}
                       aria-label={generalData?.settings.quantity}
-                      className="text-lg font-semibold w-12 text-center bg-transparent text-black dark:text-white select-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="text-lg font-semibold w-20 h-11 rounded-md text-center bg-transparent text-black dark:text-white"
                     />
                     <button
                       aria-label={locale === 'ar' ? 'زيادة الكمية' : 'Increase quantity'}
-                      className="w-9 h-9 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0"
-                      onClick={() => setQuantity(q => Math.min(selectedAmount.maxQty ?? Infinity, q + 1))}
+                      className="w-11 h-11 flex items-center justify-center rounded-full border-none text-2xl text-black dark:text-white font-normal cursor-pointer transition-colors duration-150 hover:bg-app-red/10 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      onClick={() => { setQuantityText(null); setQuantity(q => Math.min(selectedAmount.maxQty ?? Infinity, q + 1)); }}
                       disabled={selectedAmount.maxQty != null && quantity >= selectedAmount.maxQty}
                       type="button"
                     >+</button>
@@ -1135,25 +1177,18 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                 was a red toast after a rejected request — English-only, with no balance,
                 no shortfall and no route to topping up.
               */}
-              {isApproved && cannotAfford && (
+              {needsCredits && (
                 <div className="rounded-xl border border-app-red/40 bg-app-red/5 px-4 py-3 text-sm">
                   <p className="text-app-red font-semibold mb-1">
                     {locale === 'en'
-                      ? `Not enough credits — you need $${formatAmount(total - currentBalance)} more.`
-                      : `رصيدك غير كافٍ — تحتاج إلى ${formatAmount(total - currentBalance)}$ إضافية.`}
+                      ? `Not enough credits. You need ${formatPrice(total - currentBalance)} more.`
+                      : `رصيدك غير كافٍ. تحتاج إلى ${isolate(formatPrice(total - currentBalance))} إضافية.`}
                   </p>
-                  <p className="text-gray-600 dark:text-gray-300 mb-2">
+                  <p className="text-gray-600 dark:text-gray-300">
                     {locale === 'en'
-                      ? `Your balance: $${formatAmount(currentBalance)}`
-                      : `رصيدك: ${formatAmount(currentBalance)}$`}
+                      ? `Your balance: ${formatPrice(currentBalance)}`
+                      : `رصيدك: ${isolate(formatPrice(currentBalance))}`}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => router.push('/account-dashboard/add-credits')}
-                    className="underline font-semibold text-app-red"
-                  >
-                    {locale === 'en' ? 'Add credits' : 'إضافة رصيد'}
-                  </button>
                 </div>
               )}
 
@@ -1164,8 +1199,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                 <div className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-3 text-sm">
                   <p className="text-gray-600 dark:text-gray-300">
                     {locale === 'en'
-                      ? "We couldn't check your balance. You can still try to buy — we'll verify your balance when you submit."
-                      : 'تعذر التحقق من رصيدك. يمكنك المحاولة على أي حال — سنتحقق من رصيدك عند الإرسال.'}
+                      ? "We couldn't check your balance. You can still try to buy: we check your balance when you submit."
+                      : 'تعذر التحقق من رصيدك. يمكنك المحاولة على أي حال، وسنتحقق من رصيدك عند الإرسال.'}
                   </p>
                 </div>
               )}
@@ -1218,15 +1253,13 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                   (as `invisible`, not removed) instead of swapping the whole
                   CTA for a bare spinner — that used to make the button vanish
                   and reflow the page on submit. */}
-              <Button
-                type="submit"
-                disabled={(isApproved && cannotAfford) || Boolean(coinError || amountError)}
-                loading={submitLoading}
-                size="lg"
-                fullWidth
-              >
-                {generalData?.settings.buy_now_button}
-              </Button>
+              {needsCredits ? (
+                <Button href="/account-dashboard/add-credits" size="lg" fullWidth>{addCreditsLabel}</Button>
+              ) : (
+                <Button type="submit" loading={submitLoading} size="lg" fullWidth>
+                  {generalData?.settings.buy_now_button || (router.locale === "ar" ? "اشترِ الآن" : "Buy now")}
+                </Button>
+              )}
             </form>
           </div>
 
@@ -1249,14 +1282,16 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
               <section className="w-full px-4 md:px-12 pt-6 pb-8">
                 <h2 className="text-app-red text-[20px] font-bold mb-4 pb-2 border-b border-gray-200 dark:border-gray-700">{generalData?.settings.related_products}</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {relatedProducts.map((prod: Product) => (
+                  {relatedProducts.map((prod) => (
                     <Card
                       key={prod.id}
                       id={prod.id.toString()}
                       title={prod.name}
                       image={prod.full_path.image}
                       type="product"
-                      href={`/categories/${categorySlug}/${subcategorySlug}/${prod.slug}`}
+                      // A related product can live in another category.
+                      href={productHref(prod)}
+                      price={prod}
                     />
                   ))}
                 </div>
@@ -1304,7 +1339,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
           coinLabel={showCounter ? withUnit(quantity) : undefined}
           coinRate={isSocial ? socialRate : showCounter ? `${fmt(pricingUnit)} ${coinUnitLabel} = $${formatAmount(selectedAmount.price)}` : undefined}
           total={total}
-          currentBalance={currentBalance}
+          currentBalance={balanceStatus === 'known' ? currentBalance : null}
         />
 
         {/* Sticky mobile Buy bar — keeps the CTA in view while scrolling.
@@ -1316,23 +1351,29 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-background-dark border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
           style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
         >
-          <div className="flex flex-col leading-tight">
-            <span className="text-xs text-gray-500 dark:text-gray-400">{generalData?.settings.total}</span>
-            <span className={`text-lg font-extrabold text-app-red ${user && !isApproved ? 'filter blur-[6px] select-none' : ''}`}>${formatAmount(total)}</span>
+          <div className="flex min-w-0 flex-col leading-tight">
+            <span className="text-xs text-gray-600 dark:text-gray-300">{generalData?.settings.total}</span>
+            <span className={`text-lg font-extrabold text-app-red ${pricesHidden ? 'filter blur-[6px] select-none' : ''}`}>{formatPrice(total)}</span>
+            {needsCredits && (
+              <span className="text-xs text-gray-700 dark:text-gray-200">
+                {locale === 'ar'
+                  ? `تحتاج إلى ${isolate(formatPrice(total - currentBalance))} إضافية`
+                  : `You need ${formatPrice(total - currentBalance)} more`}
+              </span>
+            )}
           </div>
-          <Button
-            type="submit"
-            form="purchase-form"
-            disabled={(isApproved && cannotAfford) || Boolean(coinError || amountError)}
-            loading={submitLoading}
-          >
-            {generalData?.settings.buy_now_button}
-          </Button>
+          {needsCredits ? (
+            <Button href="/account-dashboard/add-credits" className="min-h-[44px]">{addCreditsLabel}</Button>
+          ) : (
+            <Button type="submit" form="purchase-form" loading={submitLoading} className="min-h-[44px]">
+              {generalData?.settings.buy_now_button || (router.locale === "ar" ? "اشترِ الآن" : "Buy now")}
+            </Button>
+          )}
         </div>
       </PageLayout>
     ) : (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
-        <ComingSoon />
+        <CatalogEmpty name={product?.name} />
       </PageLayout>
     )
   );

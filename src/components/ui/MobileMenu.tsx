@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import NavigationMenu from "./navigation-menu";
 import ButtonLink from "./button-link";
+import { Button } from "./primitives";
 import LanguageThemeSwitcher from "../general/language-theme-switcher";
 import ThemeSwitcher from "../general/theme-switcher";
 import Notification from "./notification";
@@ -34,7 +35,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
     count,
 }) => {
 
-    const { logout } = useAuth();
+    const { logout, isApproved } = useAuth();
     const router = useRouter();
     const creditsBalance = useCreditsBalance();
     const [mobileSearch, setMobileSearch] = useState("");
@@ -97,7 +98,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
           flex flex-col p-4 gap-4 overflow-y-auto`}>
                 {/* Close Button */}
                 <button
-                    className="self-end mb-2 p-2 rounded-full hover:bg-app-red/10"
+                    className="self-end flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
                     onClick={() => setIsMobileMenuOpen(false)}
                     aria-label={isRTL ? "إغلاق القائمة" : "Close menu"}
                     type="button"
@@ -117,19 +118,29 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                             }}
                             href="/account-dashboard"
                             aria-label={isRTL ? "حسابي" : "My account"}
-                            className="transition-all duration-200 hover:bg-app-red p-1 sm:p-2 rounded-full group min-w-0"
+                            className="transition-all duration-200 hover:bg-app-red flex h-11 w-11 items-center justify-center rounded-full group"
                         >
                             <ProfileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-app-red group-hover:text-white" />
                         </ButtonLink>
                     </div>
                 )
                 }
+                {isApproved && (
+                    <div className="grid grid-cols-2 gap-2">
+                        <Button href="/account-dashboard/add-credits" onClick={close} className="!px-2">
+                            {isRTL ? "إضافة رصيد" : "Add credits"}
+                        </Button>
+                        <Button href="/account-dashboard/my-orders" variant="outline" onClick={close} className="!px-2">
+                            {isRTL ? "طلباتي" : "My orders"}
+                        </Button>
+                    </div>
+                )}
 
                 {/* Search */}
                 <form className="flex items-center justify-center w-full" onSubmit={handleMobileSearch}>
                     <input
                         type="text"
-                        className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-app-red text-sm"
+                        className="w-full min-w-0 min-h-[44px] px-3 border border-gray-300 dark:border-gray-600 rounded bg-transparent text-app-black dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-app-red text-base"
                         placeholder={`${router.locale === 'ar' ? 'ابحث عن منتجات...' : 'Search products...'}`}
                         aria-label={isRTL ? "ابحث عن منتجات" : "Search products"}
                         value={mobileSearch}
@@ -137,7 +148,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                     />
                     <button
                         type="submit"
-                        className="ms-2 px-3 py-2 bg-app-red text-white rounded hover:bg-app-red/90 text-xs"
+                        className="ms-2 flex h-11 w-11 shrink-0 items-center justify-center bg-app-red text-white rounded hover:bg-app-red/90 text-xs"
                         aria-label={isRTL ? "بحث" : "Search"}
                     >
                         <SearchIcon className="w-4 h-4 text-white" />
@@ -151,14 +162,14 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                         <div className="flex flex-col gap-2 mt-4">
                             <ButtonLink
                                 href="/auth/signup"
-                                className="flex items-center justify-center w-full text-white text-center bg-app-red py-2 px-4 rounded-full font-bold text-xs border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
+                                className="flex items-center justify-center w-full text-white text-center bg-app-red min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 {generalData?.settings.create_account_button}
                             </ButtonLink>
                             <ButtonLink
                                 href="/auth/signin"
-                                className="flex items-center justify-center w-full text-app-red text-center bg-white py-2 px-4 rounded-full font-bold text-xs border-2 border-app-red transition-all duration-200 hover:bg-app-red hover:text-white whitespace-nowrap"
+                                className="flex items-center justify-center w-full text-app-red text-center bg-white min-h-[44px] px-4 rounded-full font-bold text-sm border-2 border-app-red transition-all duration-200 hover:bg-app-red hover:text-white whitespace-nowrap"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 {generalData?.settings.login_button}
@@ -172,7 +183,7 @@ const MobileMenu: React.FC<MobileMenuProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => { logout(); router.push(router.locale === "ar" ? "/ar" : "/"); }}
-                                        className="group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 py-2.5 transition-all duration-200 hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
+                                        className="group flex items-center justify-center gap-2 font-semibold text-[13px] bg-app-red text-white border border-app-red rounded-lg px-4 min-h-[44px] transition-all duration-200 hover:bg-white hover:text-app-red hover:border-app-red shadow-sm"
                                     >
                                         <ArrowRightOnRectangleIcon className="w-4 h-4" aria-hidden="true" />
                                         <span>{generalData?.settings.logout_button}</span>

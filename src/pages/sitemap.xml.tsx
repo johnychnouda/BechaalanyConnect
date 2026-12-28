@@ -1,7 +1,7 @@
 import type { GetServerSideProps } from 'next';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/+$/, '');
-const STATIC_PATHS = ['', '/categories', '/about-us', '/contact-us'];
+const STATIC_PATHS = ['', '/categories', '/about-us', '/contact-us', '/terms', '/privacy'];
 const FRESH_FOR_MS = 60 * 60 * 1000;
 
 let cached: { at: number; xml: string } | null = null;
