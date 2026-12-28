@@ -1,7 +1,7 @@
+import PageTitle from "@/components/ui/page-title";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import DashboardLayout from "@/components/ui/dashboard-layout";
-import BackButton from "@/components/ui/back-button";
 import OrderRow from "@/components/dashboard/orderRow";
 import StatusTabs, { type StatusTab } from "@/components/dashboard/statusTabs";
 import LoadMore from "@/components/dashboard/loadMore";
@@ -21,7 +21,7 @@ const PAGE_SIZE = 10;
 const REFRESH_EVERY_MS = 3 * 60 * 1000;
 
 export default function MyOrders() {
-  const { dashboardSettings, generalData, setRefreshOrdersCallback } = useGlobalContext();
+  const { dashboardSettings, setRefreshOrdersCallback } = useGlobalContext();
   const { locale } = useLanguage();
   const isArabic = locale === 'ar';
   const labels = dashboardSettings?.dashboard_page_settings;
@@ -52,13 +52,10 @@ export default function MyOrders() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
-        <div className="w-fit">
-          <BackButton label={generalData?.settings?.back_button_label} />
-        </div>
-        <h1 className="text-app-red text-[clamp(24px,5vw,36px)] font-semibold leading-tight uppercase tracking-tight">
+        <PageTitle>
           {labels?.my_orders_page_title || (locale === "ar" ? "طلباتي" : "My orders")}
-        </h1>
-        <div className="flex w-full flex-col items-start gap-4 border-b border-black/10 pb-6 dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
+        </PageTitle>
+        <div className="flex w-full flex-col items-start gap-3 lg:flex-row lg:justify-between">
           <StatusTabs
             value={tab}
             onChange={setTab}

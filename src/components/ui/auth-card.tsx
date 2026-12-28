@@ -1,23 +1,25 @@
 import React from "react";
 import PageLayout from "@/components/ui/page-layout";
+import PageTitle from "@/components/ui/page-title";
 
 interface AuthCardProps {
-  title: string;
+  title: React.ReactNode;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
 }
 
-/** The centred card of the password and email-link pages, the same as sign-in in both themes. */
+/** The card of every sign-in, sign-up and password page. It starts at the top, so on a phone the
+    first field is on the first screen and stays there when the keyboard opens. */
 export default function AuthCard({ title, subtitle, children }: AuthCardProps) {
   return (
     <PageLayout>
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8">
+      <div className="min-h-[calc(100dvh-11rem)] bg-neutral-50 px-4 py-6 dark:bg-background-dark sm:py-12">
+        <div className="mx-auto flex w-full max-w-md flex-col gap-4 sm:gap-6">
           <div className="text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">{title}</h1>
-            {subtitle && <div className="text-app-black dark:text-white text-sm sm:text-base">{subtitle}</div>}
+            <PageTitle>{title}</PageTitle>
+            {subtitle && <div className="mt-1 text-gray-700 dark:text-gray-200">{subtitle}</div>}
           </div>
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 sm:p-8">{children}</div>
+          <div className="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-white/5 sm:p-8">{children}</div>
         </div>
       </div>
     </PageLayout>

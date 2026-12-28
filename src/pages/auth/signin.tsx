@@ -6,7 +6,7 @@ import { useForm, FieldValues } from "react-hook-form";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 import { useRouter } from "next/router";
 import { goAfterLogin } from "@/utils/post-login-redirect";
-import PageLayout from "@/components/ui/page-layout";
+import AuthCard, { FormMessage } from "@/components/ui/auth-card";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
@@ -82,43 +82,16 @@ export default function SigninPage() {
     : null;
 
   return (
-    <PageLayout>
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8">
-          <div className="text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
-              {generalData?.logging_page_settings.sign_in_title}
-            </h1>
-            <p className="text-app-black dark:text-white text-sm sm:text-base mb-4 sm:mb-6">
-              {generalData?.logging_page_settings.sign_in_subtitle}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8">
-            {error && (
-              <div className="w-full mb-4 text-center text-red-600 dark:text-red-400 text-sm font-semibold" role="alert">
-                {error}
-              </div>
-            )}
-            {notice && !error && !success && (
-              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
-                {notice}
-              </div>
-            )}
+    <AuthCard title={generalData?.logging_page_settings.sign_in_title} subtitle={generalData?.logging_page_settings.sign_in_subtitle}>
+            {error && <FormMessage tone="error">{error}</FormMessage>}
+            {notice && !error && !success && <FormMessage tone="success">{notice}</FormMessage>}
             {router.query.expired === "1" && !error && !success && (
-              <div className="w-full mb-4 text-center text-app-black dark:text-white text-sm font-semibold" role="status">
-                {locale === "ar" ? "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى." : "Your session has expired. Please sign in again."}
-              </div>
+              <FormMessage tone="info">
+                {isArabic ? "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى." : "Your session has expired. Please sign in again."}
+              </FormMessage>
             )}
             {success && (
-              <div className="w-full mb-4 text-center text-green-700 dark:text-green-400 text-sm font-semibold" role="status">
-                {
-                  locale === "ar" ?
-                    "تم تسجيل الدخول بنجاح!"
-                    :
-                    "Signed in successfully!"
-                }
-              </div>
+              <FormMessage tone="success">{isArabic ? "تم تسجيل الدخول بنجاح!" : "Signed in successfully!"}</FormMessage>
             )}
 
             <form className="w-full flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)}>
@@ -159,27 +132,21 @@ export default function SigninPage() {
                 {generalData?.logging_page_settings.login_button}
               </Button>
 
-              <div className="relative w-full my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300">
-                    {
+              <div className="my-4 flex w-full items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <span className="h-px flex-1 bg-gray-300 dark:bg-gray-600" />
+                <span>{
                       locale === "ar" ?
                         "أو المتابعة باستخدام"
                         :
                         "Or continue with"
-                    }
-                  </span>
-                </div>
+                    }</span>
+                <span className="h-px flex-1 bg-gray-300 dark:bg-gray-600" />
               </div>
             </form>
 
             <GoogleButton
               onClick={handleLoginWithGoogle}
-              locale={locale}
-              text={generalData?.logging_page_settings.google_button}
+              text={generalData?.logging_page_settings.google_button || (isArabic ? "المتابعة عبر Google" : "Continue with Google")}
             />
 
             <div className="flex items-center justify-center gap-1 mt-6">
@@ -203,9 +170,6 @@ export default function SigninPage() {
                 }
               </Link>
             </div>
-          </div>
-        </div>
-      </div>
-    </PageLayout>
+    </AuthCard>
   );
 }

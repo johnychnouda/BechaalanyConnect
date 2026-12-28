@@ -82,13 +82,13 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
   return (
     <>
       <div
-        className="flex flex-row flex-wrap justify-between items-center p-[12px_16px] gap-[10px] w-full bg-[rgba(7,7,7,0.05)] rounded-[20px] mb-2 cursor-pointer hover:bg-[rgba(7,7,7,0.08)] dark:hover:bg-white/5 transition-colors"
+        className="mb-2 flex w-full cursor-pointer flex-col gap-2 rounded-xl bg-gray-100 px-4 py-3 transition-colors hover:bg-gray-200 dark:bg-white/5 dark:hover:bg-white/10 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         // The whole row opens the order for a mouse; the title is the link for the keyboard
         // and screen readers, so the row holds no button inside a button.
         onClick={goToDetail}
       >
         {/* Left Section - Icon, Title, Date */}
-        <div className="flex flex-row items-start md:items-center p-0 gap-4 ">
+        <div className="flex min-w-0 flex-row items-start gap-4 p-0 md:items-center">
           {/* Icon Circle */}
           <div className="relative w-9 h-9 shrink-0" aria-hidden="true">
             <div className={`absolute w-9 h-9 rounded-full`} style={{ background: meta.color }}></div>
@@ -96,7 +96,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
           </div>
           {/* Title and Date */}
 
-          <div className="flex flex-col justify-center items-start p-0 gap-1">
+          <div className="flex min-w-0 flex-col items-start justify-center gap-1 break-words p-0">
             <div className="flex flex-col md:flex-row flex-wrap items-start md:items-center p-0 gap-1 text-wrap">
               <Link
                 href={`/account-dashboard/my-orders/${order.id}`}
@@ -131,47 +131,16 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
                 <bdi>{formatDate(order.date)}</bdi>
               </span>
             </div>
-
-            <div className="block sm:hidden">
-
-              <div className="flex flex-row justify-end items-center gap-3">
-                {/* Price */}
-                <div className="h-[19px] font-normal text-base leading-[19px] text-[#070707] dark:text-white text-end">
-                  {order.value}
-                </div>
-                {/* Export PDF Button */}
-                <button
-                  onClick={handlePreview}
-                  className="press flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg shadow-sm hover:shadow-md"
-                  type="button"
-                  aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
-                  title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <polyline points="14,2 14,8 20,8" />
-                    <path d="M12 15v-6M9 12l3 3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="hidden md:block text-xs font-medium">
-                    {locale === 'en' ? 'Receipt' : 'الفاتورة'}
-                  </span>
-                </button>
-              </div>
-            </div>
-
           </div>
         </div>
 
-        {/* Right Section - Price and Export Button */}
-        <div className="hidden flex-row justify-end items-center gap-3 sm:flex">
-          {/* Price */}
-          <div className="h-[19px] font-normal text-base leading-[19px] text-[#070707] dark:text-white text-end">
-            {order.value}
-          </div>
+        {/* Price and receipt: under the name on phones, at the end of the row otherwise. */}
+        <div className="flex w-full items-center justify-between gap-3 ps-[52px] sm:w-auto sm:ps-0">
+          <bdi className="font-semibold text-[#070707] dark:text-white">{order.value}</bdi>
           {/* Export PDF Button */}
           <button
             onClick={handlePreview}
-            className="press flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 px-3 py-1.5 bg-app-red hover:bg-app-red-hover text-white rounded-lg shadow-sm hover:shadow-md"
+            className="press flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-gray-400 px-3 text-sm font-semibold text-app-black hover:bg-black/5 dark:border-gray-500 dark:text-white dark:hover:bg-white/10"
             type="button"
             aria-label={locale === 'ar' ? `فاتورة الطلب ${order.id}` : `Receipt for order ${order.id}`}
             title={locale === 'ar' ? 'معاينة الفاتورة قبل التحميل' : 'Preview the receipt before downloading it'}
@@ -181,7 +150,7 @@ function OrderRow({ order }: { order: ProcessedOrder }) {
               <polyline points="14,2 14,8 20,8" />
               <path d="M12 15v-6M9 12l3 3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span className="hidden md:block text-xs font-medium">
+            <span>
               {locale === 'en' ? 'Receipt' : 'الفاتورة'}
             </span>
           </button>

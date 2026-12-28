@@ -115,7 +115,7 @@ export default function TwoFactorCard() {
   return (
     <section className={box} aria-labelledby="two-factor-title">
       <div className="flex flex-wrap items-center gap-3 mb-2">
-        <div id="two-factor-title" className="text-[22px] font-semibold text-app-red">
+        <div id="two-factor-title" className="text-lg font-semibold text-app-black dark:text-white">
           {t("Two-factor authentication", "المصادقة الثنائية")}
         </div>
         {enabled && step === "idle" && (

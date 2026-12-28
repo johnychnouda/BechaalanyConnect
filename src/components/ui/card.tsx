@@ -45,10 +45,10 @@ export default function Card({
           src={image}
           alt=""
           fill
-          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+          // `auto` is the drawn width: a short row makes wide cards. The rest is for browsers without it.
+          sizes="auto, (max-width: 768px) 50vw, 33vw"
           className={clsx("object-cover rounded-lg transition-transform duration-300 ease-in-out group-hover:scale-105", imageClassName)}
           loading="lazy"
-          quality={85}
         />
       </div>
       <div className="w-full mt-2 px-1 pb-1 flex flex-col gap-0.5 text-start">

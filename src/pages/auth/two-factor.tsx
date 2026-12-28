@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { signIn } from "next-auth/react";
-import PageLayout from "@/components/ui/page-layout";
+import AuthCard from "@/components/ui/auth-card";
 import { Button } from "@/components/ui/primitives/Button";
 import { Input } from "@/components/ui/primitives/Input";
 import { goAfterLogin } from "@/utils/post-login-redirect";
@@ -66,20 +66,14 @@ export default function TwoFactorPage() {
   };
 
   return (
-    <PageLayout>
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-background-dark py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-6">
-          <div className="text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
-              {t("Two-factor verification", "التحقق بخطوتين")}
-            </h1>
-            <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300">
-              {useRecovery
-                ? t("Enter one of your recovery codes.", "أدخل أحد رموز الاسترداد الخاصة بك.")
-                : t("Enter the 6-digit code from your authenticator app.", "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.")}
-            </p>
-          </div>
-
+    <AuthCard
+      title={t("Two-factor verification", "التحقق بخطوتين")}
+      subtitle={
+        useRecovery
+          ? t("Enter one of your recovery codes.", "أدخل أحد رموز الاسترداد الخاصة بك.")
+          : t("Enter the 6-digit code from your authenticator app.", "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.")
+      }
+    >
           <form onSubmit={submit} className="space-y-4" noValidate>
             <Input
               value={code}
@@ -111,7 +105,7 @@ export default function TwoFactorPage() {
             </Button>
           </form>
 
-          <div className="flex flex-col items-center gap-2 text-sm">
+          <div className="mt-4 flex flex-col items-center gap-2 text-sm">
             <button
               type="button"
               className="min-h-[44px] text-app-red underline"
@@ -133,8 +127,6 @@ export default function TwoFactorPage() {
               {t("Back to sign in", "العودة إلى تسجيل الدخول")}
             </Link>
           </div>
-        </div>
-      </div>
-    </PageLayout>
+    </AuthCard>
   );
 }

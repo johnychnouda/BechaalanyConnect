@@ -29,7 +29,7 @@ function PaymentRow({ payment, expanded, onToggle, locale }: {
     const meta = statusMeta[payment.status as 'accepted' | 'rejected' | 'pending'];
     const status = PAYMENT_STATUS[payment.status];
     return (
-        <div className="bg-[#F3F3F3] dark:bg-gray-800 rounded-[20px] mb-4 w-full shadow-none">
+        <div className="mb-2 w-full rounded-xl bg-gray-100 dark:bg-white/5">
             <button
                 type="button"
                 aria-expanded={expanded}

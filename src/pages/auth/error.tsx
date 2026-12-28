@@ -1,5 +1,5 @@
-import PageLayout from "@/components/ui/page-layout";
-import Link from "next/link";
+import AuthCard from "@/components/ui/auth-card";
+import { Button } from "@/components/ui/primitives/Button";
 import { useRouter } from "next/router";
 import React from "react";
 
@@ -51,30 +51,12 @@ export default function AuthError() {
   const message = (messages[error] ?? fallback)[isArabic ? "ar" : "en"];
 
   return (
-    <PageLayout className="flex flex-col min-h-[60vh] items-center justify-center gap-6 px-6 py-12">
-      <div className="text-center max-w-md">
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-3">
-          {isArabic ? "تعذر تسجيل الدخول" : "Sign-in failed"}
-        </h1>
-
-        <p className="text-gray-600 dark:text-gray-400 mb-8">{message}</p>
-
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link
-            href="/auth/signin"
-            className="px-6 py-3 rounded-lg bg-app-red text-white font-medium hover:opacity-90 transition-opacity"
-          >
-            {isArabic ? "العودة إلى تسجيل الدخول" : "Back to sign in"}
-          </Link>
-
-          <Link
-            href="/"
-            className="px-6 py-3 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-          >
-            {isArabic ? "الصفحة الرئيسية" : "Go home"}
-          </Link>
-        </div>
+    <AuthCard title={isArabic ? "تعذر تسجيل الدخول" : "Sign-in failed"}>
+      <p className="mb-6 text-center text-gray-700 dark:text-gray-200">{message}</p>
+      <div className="flex flex-col gap-3">
+        <Button href="/auth/signin" size="lg" fullWidth>{isArabic ? "العودة إلى تسجيل الدخول" : "Back to sign in"}</Button>
+        <Button href="/" variant="ghost" size="lg" fullWidth>{isArabic ? "الصفحة الرئيسية" : "Go to the homepage"}</Button>
       </div>
-    </PageLayout>
+    </AuthCard>
   );
 }

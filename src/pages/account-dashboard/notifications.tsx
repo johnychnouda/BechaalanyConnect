@@ -1,3 +1,5 @@
+import FilterChips from "@/components/ui/filter-chips";
+import PageTitle from "@/components/ui/page-title";
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
@@ -290,9 +292,9 @@ export default function NotificationsPage() {
     <DashboardLayout>
       <div className="flex w-full flex-col gap-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <h1 className="text-[clamp(24px,5vw,36px)] font-semibold uppercase leading-tight tracking-tight text-app-red">
+          <PageTitle>
             {t('Notifications', 'الإشعارات')}
-          </h1>
+          </PageTitle>
           {notifications.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="min-h-[44px]" onClick={readAll}>{t('Mark all as read', 'تعليم الكل كمقروء')}</Button>
@@ -303,22 +305,12 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        <div role="group" aria-label={t('Filter notifications', 'تصفية الإشعارات')} className="flex gap-1 overflow-x-auto p-0.5">
-          {FILTERS.map(({ key, en, ar }) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
-              className={clsx(
-                'min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-4 font-medium',
-                filter === key ? 'border-app-red text-app-red' : 'border-transparent text-app-black hover:text-app-red dark:text-white'
-              )}
-            >
-              {t(en, ar)}
-            </button>
-          ))}
-        </div>
+        <FilterChips
+          options={FILTERS.map(({ key, en, ar }) => ({ key, label: t(en, ar) }))}
+          value={filter}
+          onChange={setFilter}
+          label={t('Filter notifications', 'تصفية الإشعارات')}
+        />
 
         {actionError && <p role="alert" className="font-semibold text-red-600 dark:text-red-400">{actionError}</p>}
 
@@ -334,6 +326,9 @@ export default function NotificationsPage() {
               <EmptyState
                 icon={<BellIcon className="h-10 w-10" />}
                 title={notifications.length === 0 ? t('No notifications to show', 'لا توجد إشعارات') : t('None of this kind in the list', 'لا يوجد إشعارات من هذا النوع في القائمة')}
+                action={notifications.length === 0
+                  ? { label: t('Browse products', 'تصفح المنتجات'), href: '/categories' }
+                  : { label: t('Show all', 'عرض الكل'), onClick: () => setFilter('all') }}
               />
             )}
             {groups.map(([day, rows]) => (

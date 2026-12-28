@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useRouter } from 'next/router'
 import CustomDropdown from '@/components/ui/custom-dropdown'
-import { Button, FormField } from '@/components/ui/primitives'
+import { Button, FormField, Input, Textarea } from '@/components/ui/primitives'
 import { submitContactForm } from '@/services/api.service'
 import type { ContactUsDataType } from '@/types/ContactPageData.type'
 import { toMessage } from '@/utils/error-message'
@@ -19,9 +19,6 @@ interface ContactFormData {
 /** A phone number however people write it: "03 123 456", "+961-3-123456", "(961) 3 123456", Arabic digits. */
 const isPhoneNumber = (value: string) =>
   /^(\+|00)?\d{7,15}$/.test(foldDigits(value).replace(/[\s().\-/]/g, ''))
-
-const fieldClasses =
-  'w-full min-h-[44px] rounded-lg border border-gray-500 dark:border-gray-400 aria-[invalid=true]:border-red-600 dark:aria-[invalid=true]:border-red-400 bg-white dark:bg-[#181818] px-4 py-3 text-start text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200'
 
 export default function ContactForm({ contactUsData }: { contactUsData: ContactUsDataType | null }) {
   const { locale } = useRouter()
@@ -75,19 +72,17 @@ export default function ContactForm({ contactUsData }: { contactUsData: ContactU
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <FormField label={labels?.name_label || t('Name', 'الاسم')} error={errors.name?.message}>
-        <input
+        <Input
           type="text"
           autoComplete="name"
-          className={fieldClasses}
           {...register('name', { required: t('Name is required.', 'الاسم مطلوب.') })}
         />
       </FormField>
 
       <FormField label={labels?.email_label || t('Email', 'البريد الإلكتروني')} error={errors.email?.message}>
-        <input
+        <Input
           type="email"
           autoComplete="email"
-          className={fieldClasses}
           {...register('email', {
             required: t('Email is required.', 'البريد الإلكتروني مطلوب.'),
             pattern: {
@@ -99,10 +94,9 @@ export default function ContactForm({ contactUsData }: { contactUsData: ContactU
       </FormField>
 
       <FormField label={labels?.phone_label || t('Phone', 'الهاتف')} error={errors.phone?.message}>
-        <input
+        <Input
           type="tel"
           autoComplete="tel"
-          className={fieldClasses}
           {...register('phone', {
             required: t('Phone number is required.', 'رقم الهاتف مطلوب.'),
             validate: value => isPhoneNumber(value) || t('Please enter a valid phone number.', 'يرجى إدخال رقم هاتف صالح.'),
@@ -117,7 +111,6 @@ export default function ContactForm({ contactUsData }: { contactUsData: ContactU
         render={({ field }) => (
           <CustomDropdown
             ref={field.ref}
-            shape="box"
             label={labels?.subject_label || t('Subject', 'الموضوع')}
             placeholder={t('Choose a subject', 'اختر الموضوع')}
             options={subjects.map(({ title }) => ({ value: title, label: title }))}
@@ -129,10 +122,9 @@ export default function ContactForm({ contactUsData }: { contactUsData: ContactU
       />
 
       <FormField label={labels?.message_label || t('Message', 'الرسالة')} error={errors.message?.message}>
-        <textarea
+        <Textarea
           rows={6}
           maxLength={5000}
-          className={fieldClasses}
           {...register('message', {
             required: t('Message is required.', 'الرسالة مطلوبة.'),
             minLength: {

@@ -5,21 +5,16 @@ import { useGlobalContext } from "@/context/GlobalContext";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { dashboardSettings } = useGlobalContext();
   return (
-    <div className="flex flex-col min-h-screen bg-[#F7F7F7] dark:bg-[#1a1a1a]">
-      <div className="flex w-full max-w-[1400px] mx-auto bg-white dark:bg-[#2a2a2a] md:rounded-[32px] border border-app-red/10 shadow-[0_4px_24px_0_rgba(0,0,0,0.04)] flex-col xl:flex-row mt-0 md:my-8">
-        {/* Sidebar (hidden on mobile/tablet/laptop) */}
-        <aside className="hidden xl:flex w-[240px] flex-shrink-0 border-r border-app-red/10 p-4 justify-end bg-white dark:bg-[#2a2a2a] rounded-l-[32px]">
-          <AccountSidebar menuItems={dashboardSettings?.dashboard_menu_items || null} logoutButton={dashboardSettings?.dashboard_page_settings?.logout_button || null} />
+    <div className="min-h-screen bg-neutral-50 dark:bg-[#1a1a1a] md:px-6 md:py-8">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col border-gray-200 bg-white dark:border-gray-700 dark:bg-background-dark md:rounded-2xl md:border xl:flex-row">
+        <aside className="shrink-0 px-4 pt-4 md:px-8 md:pt-8 xl:w-[240px] xl:border-e xl:border-gray-200 xl:px-4 xl:dark:border-gray-700">
+          <AccountSidebar
+            menuItems={dashboardSettings?.dashboard_menu_items || null}
+            logoutButton={dashboardSettings?.dashboard_page_settings?.logout_button || null}
+          />
         </aside>
-        {/* Main Content */}
-        <div className="flex-1 px-6 py-4 md:py-8 md:px-12 flex flex-col gap-6 md:gap-14">
-          {/* Mobile/Tablet Nav */}
-          <div className="xl:hidden">
-            <AccountSidebar menuItems={dashboardSettings?.dashboard_menu_items || null} logoutButton={dashboardSettings?.dashboard_page_settings?.logout_button || null} />
-          </div>
-          {children}
-        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-6 md:px-8 md:py-8">{children}</div>
       </div>
     </div>
   );
-} 
+}

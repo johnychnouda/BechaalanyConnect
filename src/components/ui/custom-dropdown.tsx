@@ -17,8 +17,6 @@ interface CustomDropdownProps {
   onBlur?: () => void;
   placeholder?: string;
   error?: string;
-  /** `box` matches the contact form, whose fields are not pills. */
-  shape?: "pill" | "box";
   className?: string;
 }
 
@@ -30,7 +28,7 @@ interface CustomDropdownProps {
  * Forwards its ref to the button, so react-hook-form can focus it when it is left empty.
  */
 const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(function CustomDropdown(
-  { label, options, value, onChange, onBlur, placeholder, error, shape = "pill", className },
+  { label, options, value, onChange, onBlur, placeholder, error, className },
   ref
 ) {
   const [open, setOpen] = useState(false);
@@ -100,7 +98,6 @@ const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(
     if (key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) jumpToTyped(key);
   };
 
-  const box = shape === "box";
 
   return (
     <div className={clsx("flex w-full flex-col gap-1.5", className)}>
@@ -124,7 +121,7 @@ const CustomDropdown = React.forwardRef<HTMLButtonElement, CustomDropdownProps>(
           onBlur={onBlur}
           className={clsx(
             "flex min-h-[44px] w-full items-center justify-between gap-2 border px-4 py-2 text-start text-base text-app-black dark:text-white focus:outline-none focus:ring-2",
-            box ? "rounded-lg bg-white dark:bg-[#181818] py-3" : "rounded-full bg-transparent",
+            "rounded-full bg-transparent",
             fieldTone(Boolean(error))
           )}
         >

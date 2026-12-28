@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { LogoIcon } from "@/assets/icons/logo.icon";
 import { LogoWhiteIcon } from "@/assets/icons/logo-white.icon";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { hasSmallCopies } from "@/utils/image-loader";
 
 type ImageWithFallbackProps = {
   src?: string | null;
@@ -14,7 +15,6 @@ type ImageWithFallbackProps = {
   width?: number;
   height?: number;
   sizes?: string;
-  quality?: number;
   loading?: "lazy" | "eager";
   priority?: boolean;
   /** Tailwind padding for the placeholder logo. */
@@ -38,21 +38,23 @@ export default function ImageWithFallback({
   width,
   height,
   sizes,
-  quality,
   loading = "lazy",
   priority,
   placeholderClassName = "p-6",
 }: ImageWithFallbackProps) {
-  const [failed, setFailed] = useState(false);
+  /** The small copy is tried first, then the original, then the placeholder. */
+  const [failures, setFailures] = useState(0);
   const { theme } = useAppTheme();
 
   // Cards are recycled across locale switches and list re-renders, so a new src
   // must clear a previous failure or the placeholder would stick.
   useEffect(() => {
-    setFailed(false);
+    setFailures(0);
   }, [src]);
 
-  if (!src || failed) {
+  const isResized = Boolean(src && hasSmallCopies(src));
+
+  if (!src || failures > (isResized ? 1 : 0)) {
     // LogoIcon's wordmark is solid black (`fill="#070707"`, no theme
     // awareness) — on the dark-mode placeholder background added above,
     // that made every missing-image placeholder across the whole catalog
@@ -84,10 +86,10 @@ export default function ImageWithFallback({
       width={fill ? undefined : width}
       height={fill ? undefined : height}
       sizes={sizes}
-      quality={quality}
       loading={priority ? undefined : loading}
       priority={priority}
-      onError={() => setFailed(true)}
+      unoptimized={!isResized || failures > 0}
+      onError={() => setFailures((count) => count + 1)}
     />
   );
 }

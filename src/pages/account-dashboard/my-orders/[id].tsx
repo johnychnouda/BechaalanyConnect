@@ -1,3 +1,4 @@
+import PageTitle from "@/components/ui/page-title";
 import { useState } from 'react';
 import { useRouter } from 'next/router';
 import { useQuery } from '@tanstack/react-query';
@@ -167,9 +168,9 @@ export default function OrderDetailPage() {
             <BackButton href="/account-dashboard/my-orders" label={generalData?.settings?.back_button_label} />
           </div>
           <div className="flex items-center gap-3">
-            <h1 className="text-app-red text-2xl md:text-[32px] font-semibold uppercase tracking-tight">
+            <PageTitle>
               {locale === 'en' ? `Order #${order.id}` : `الطلب #${order.id}`}
-            </h1>
+            </PageTitle>
             {isFetching && !isLoading && (
               <span className="w-2 h-2 rounded-full bg-[#FB923C] animate-pulse" title={locale === 'en' ? 'Checking for updates…' : 'جارٍ التحقق من التحديثات...'} />
             )}
@@ -212,11 +213,12 @@ export default function OrderDetailPage() {
 
         {/* Product summary */}
         <div className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6 bg-white dark:bg-[#2a2a2a]">
-          <div className="relative w-full sm:w-28 h-28 flex-shrink-0 rounded-xl overflow-hidden bg-gray-50 dark:bg-gray-800">
+          <div className="relative aspect-[16/10] w-36 flex-shrink-0 self-start overflow-hidden rounded-xl bg-gray-50 dark:bg-gray-800">
             <ImageWithFallback
               src={order.product_variation?.product?.full_path?.image}
               alt=""
               fill
+              sizes="144px"
               className="object-cover"
               placeholderClassName="p-4"
             />

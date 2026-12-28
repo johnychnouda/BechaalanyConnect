@@ -3,6 +3,7 @@ import Image from "next/image";
 import clsx from "clsx";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import type { HeroSlides } from "@/hooks/use-hero-slides";
+import { hasSmallCopies } from "@/utils/image-loader";
 import styles from "./hero-background.module.css";
 
 type VideoProps = {
@@ -56,9 +57,11 @@ function SlideVideo({ src, playing, loop, onReady, onEnd, onBlocked, onFail }: V
 export function HeroBackground({ hero }: { hero: HeroSlides }) {
   const { slides, active, index, leaving } = hero;
   const [loaded, setLoaded] = useState(false);
+  /** Pictures whose small copy did not load: the original is tried before giving the slide up. */
+  const [originals, setOriginals] = useState<string[]>([]);
   if (!active) return null;
 
-  // Phones download the full files, so only the slides about to be seen are fetched.
+  // Pictures and videos are heavy on a phone, so only the slides about to be seen are fetched.
   const next = slides[(index + 1) % slides.length];
 
   return (
@@ -86,13 +89,20 @@ export function HeroBackground({ hero }: { hero: HeroSlides }) {
                 src={slide.image}
                 alt=""
                 fill
-                sizes="100vw"
+                // The banner is tall on phones and wide pictures are cropped to fill it, so they are drawn wider than the screen.
+                sizes="(max-width: 1023px) 200vw, 100vw"
+                unoptimized={!hasSmallCopies(slide.image) || originals.includes(slide.image)}
                 priority={i === 0}
                 loading={i === 0 ? undefined : "eager"}
                 draggable={false}
                 className="object-cover"
                 onLoad={() => setLoaded(true)}
-                onError={() => slide.image && hero.onFail(slide.image)}
+                onError={() => {
+                  const { image } = slide;
+                  if (!image) return;
+                  if (hasSmallCopies(image) && !originals.includes(image)) setOriginals((urls) => [...urls, image]);
+                  else hero.onFail(image);
+                }}
               />
             )}
             {withVideo && slide.video && (

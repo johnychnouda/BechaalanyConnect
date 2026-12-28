@@ -35,7 +35,7 @@ export default function TopBanner({ children }: PropsWithChildren) {
             {generalData?.social_links.map((social, index) => (
               <ButtonLink target="_blank" href={safeUrl(social.url)} key={index} className="hover:opacity-80 transition-opacity flex h-[44px] w-[44px] items-center justify-center xl:h-[28px] xl:w-[28px]">
                 <div className="flex items-center w-[15px] h-[15px] sm:w-[17px] sm:h-[17px] md:w-[18px] md:h-[18px]">
-                  <Image src={social.full_path.icon} alt={social.title} width={20} height={20} />
+                  <Image src={social.full_path.icon} alt={social.title} width={20} height={20} unoptimized />
                 </div>
               </ButtonLink>
             ))}

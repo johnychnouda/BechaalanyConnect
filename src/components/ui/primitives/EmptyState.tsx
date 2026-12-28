@@ -40,11 +40,11 @@ export function EmptyState({ icon, title, description, action, children, classNa
       {action && (
         <div className="mt-3">
           {action.href ? (
-            <Button href={action.href} size="sm" variant={action.variant ?? "primary"}>
+            <Button href={action.href} className="min-h-[44px]" variant={action.variant ?? "primary"}>
               {action.label}
             </Button>
           ) : (
-            <Button onClick={action.onClick} size="sm" variant={action.variant ?? "primary"}>
+            <Button onClick={action.onClick} className="min-h-[44px]" variant={action.variant ?? "primary"}>
               {action.label}
             </Button>
           )}

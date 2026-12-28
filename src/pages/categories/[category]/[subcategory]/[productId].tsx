@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import clsx from 'clsx';
+import { useInView } from '@/hooks/use-in-view';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
@@ -150,6 +152,9 @@ interface ProductData {
 // Constants, so an empty list is the same list on every render.
 const NO_VARIATIONS: ProductVariation[] = [];
 const NO_PRODUCTS: RelatedProduct[] = [];
+
+/** The screen without the header and without the phone's Buy bar, which cover a button below them. */
+const MAIN_BUTTON_AREA = '-96px 0px -70px 0px';
 
 // Phones: a small picture beside the name, then the order form. The name moves under the
 // picture when enlarged text leaves it no room, which is why this is not a grid. Wide screens: the name on top,
@@ -335,6 +340,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     setDraft(null);
   }, [draft, selectedId, selectedMinQty, selectedMaxQty, typesQuantity]);
 
+  const [mainButtonRef, mainButtonInView] = useInView(MAIN_BUTTON_AREA);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1295,13 +1301,15 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                   (as `invisible`, not removed) instead of swapping the whole
                   CTA for a bare spinner — that used to make the button vanish
                   and reflow the page on submit. */}
-              {needsCredits ? (
-                <Button href="/account-dashboard/add-credits" size="lg" fullWidth>{addCreditsLabel}</Button>
-              ) : (
-                <Button type="submit" loading={submitLoading} size="lg" fullWidth>
-                  {buyLabel}
-                </Button>
-              )}
+              <div ref={mainButtonRef}>
+                {needsCredits ? (
+                  <Button href="/account-dashboard/add-credits" size="lg" fullWidth>{addCreditsLabel}</Button>
+                ) : (
+                  <Button type="submit" loading={submitLoading} size="lg" fullWidth>
+                    {buyLabel}
+                  </Button>
+                )}
+              </div>
               {whatsappNumber && (
                 <a
                   href={`https://wa.me/${whatsappNumber}`}
@@ -1396,13 +1404,18 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
           currentBalance={balanceStatus === 'known' ? currentBalance : null}
         />
 
-        {/* Sticky mobile Buy bar — keeps the CTA in view while scrolling.
+        {/* Sticky mobile Buy bar — keeps the CTA in view while scrolling, and leaves while the
+            form's own button is on screen, which it used to cover.
             Was its own <button> that read `submitLoading` independently of
             the desktop CTA's <Button loading> swap — the desktop button
             would vanish behind a spinner while this one stayed put with no
             loading indication at all. Both now render the same Button. */}
         <div
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-background-dark border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]"
+          className={clsx(
+            'transition-[transform,visibility] duration-200 motion-reduce:transition-none',
+            mainButtonInView && 'invisible translate-y-full',
+            'lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-background-dark border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between gap-3 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]'
+          )}
           style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
         >
           <div className="flex flex-col leading-tight">

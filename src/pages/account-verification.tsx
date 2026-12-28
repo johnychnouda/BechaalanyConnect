@@ -201,7 +201,7 @@ export default function AccountVerificationPage() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-app-red/10 text-app-red">
               <FiShield className="h-7 w-7" />
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-app-red mb-3">
+            <h1 className="mb-3 text-xl font-bold text-app-black dark:text-white sm:text-2xl">
               {t("ACCOUNT UNDER REVIEW", "الحساب قيد المراجعة")}
             </h1>
             <p className="text-app-black dark:text-white text-sm sm:text-base mb-6">
@@ -329,8 +329,8 @@ export default function AccountVerificationPage() {
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-app-red/10 text-app-red">
                 <FiShield className="h-7 w-7" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-app-red mb-1 tracking-tight">
-                {t("VERIFY YOUR IDENTITY", "تحقق من هويتك")}
+              <h1 className="mb-1 text-[1.625rem] font-bold leading-tight text-app-black dark:text-white sm:text-[2rem]">
+                {t("Verify your identity", "تحقق من هويتك")}
               </h1>
               <p className="text-app-black dark:text-white text-sm sm:text-base">
                 {t(
