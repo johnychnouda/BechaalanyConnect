@@ -64,6 +64,10 @@ module.exports = {
           '0%, 100%': { opacity: 1 },
           '50%': { opacity: 0.5 },
         },
+        'fade-in': {
+          from: { opacity: 0 },
+          to: { opacity: 1 },
+        },
         // The product page's variation dropdown arrow: a small downward hint. Ends on
         // its resting frame, so nothing is left offset when it stops.
         nudge: {
@@ -73,6 +77,7 @@ module.exports = {
       },
       animation: {
         pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        'fade-in': 'fade-in 200ms ease-out',
         // Finite (3 × 1.2 s) so it never needs a pause control.
         nudge: 'nudge 1.2s ease-in-out 3',
       },
@@ -92,7 +97,19 @@ module.exports = {
      * started putting dir on <html> — before that, dir lived on <main> and anything
      * portalled outside it (toasts, fixed-position modals) was unreachable.
      */
-    function ({ addUtilities, addVariant }) {
+    function ({ addUtilities, addVariant, matchUtilities }) {
+      // `fit-cols-3`: three columns, or fewer when the visitor enlarged the text so much that a
+      // column would be narrower than a word. Breakpoints are in pixels and cannot see that.
+      matchUtilities(
+        {
+          'fit-cols': (n) => ({
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(6.5rem, calc((100% - ${(n - 1) * 24}px) / ${n}))), 1fr))`,
+          }),
+        },
+        { values: { 2: '2', 3: '3', 4: '4', 5: '5', 8: '8' } }
+      );
+
+
       addVariant('rtl', '[dir="rtl"] &');
       addVariant('ltr', '[dir="ltr"] &');
 

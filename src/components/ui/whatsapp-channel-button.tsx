@@ -12,7 +12,7 @@ const WhatsAppChannelButton: React.FC<WhatsAppChannelButtonProps> = ({ href, cla
   return (
     <a
       href={href}
-      className={`max-w-max whatsapp-channel-btn cursor-pointer text-app-white bg-app-whatsapp-green p-2 px-6 text-center rounded-full font-bold flex items-center justify-center gap-2 transition-all duration-200 hover:bg-white hover:text-app-whatsapp-green border-2 border-transparent hover:border-app-whatsapp-green group ${className}`}
+      className={`press max-w-max whatsapp-channel-btn cursor-pointer text-app-white bg-app-whatsapp-green p-2 px-6 text-center rounded-full font-bold flex items-center justify-center gap-2 hover:bg-white hover:text-app-whatsapp-green border-2 border-transparent hover:border-app-whatsapp-green group ${className}`}
       style={{ minWidth: 0 }}
     >
       <div className="whatsapp-icon-wrapper w-6 h-6 flex items-center justify-center">

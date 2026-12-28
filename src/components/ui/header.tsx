@@ -13,6 +13,7 @@ import HeaderLogo from "./header-logo";
 import { useGlobalContext } from "@/context/GlobalContext";
 import { BurgerIcon } from "@/assets/icons/burger.icon";
 import { useLanguage } from "@/hooks/use-language";
+import { usePresence } from "@/hooks/use-presence";
 import MobileMenu from "./MobileMenu";
 import SearchModal from "./SearchModal";
 import { SearchIcon } from "@/assets/icons/search.icon";
@@ -28,6 +29,7 @@ export default function Header({ children }: PropsWithChildren) {
   const creditsBalance = useCreditsBalance();
   const isCreditsUpdating = useIsCreditsUpdating();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const isSearchPresent = usePresence(isSearchOpen);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const closeSearch = useCallback(() => setIsSearchOpen(false), []);
   const accountLabel = isRTL ? "حسابي" : "My account";
@@ -42,11 +44,12 @@ export default function Header({ children }: PropsWithChildren) {
     <>
       {/* Main Header */}
       <header className="sticky top-0 py-1 px-2 sm:px-2 md:px-6 lg:px-8 z-40 sm:py-2 lg:py-3 flex items-center w-full shadow-[0px_4px_4px_0px_rgba(0,0,0,0.1)] bg-background-light dark:bg-background-dark">
-        {/* Left: Logo and Theme Switcher */}
+        {/* Left: Logo and Theme Switcher. Button sizes are in pixels on purpose: in rem they
+            grow with the visitor's text size and squeeze the logo out of the bar. */}
         <div className="flex items-center justify-between xl:justify-center w-full xl:w-auto">
           {/* Burger Icon for Mobile */}
           <button
-            className="xl:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
+            className="press xl:hidden flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
             onClick={() => setIsMobileMenuOpen(true)}
             aria-label={isRTL ? "فتح القائمة" : "Open menu"}
             aria-haspopup="dialog"
@@ -69,7 +72,7 @@ export default function Header({ children }: PropsWithChildren) {
             <div className="flex xl:hidden items-center">
               <button
                 type="button"
-                className="flex items-center justify-center w-11 h-11 rounded-full text-app-red hover:bg-app-red/10 transition-colors"
+                className="press flex items-center justify-center w-[44px] h-[44px] rounded-full text-app-red hover:bg-app-red/10"
                 onClick={() => setIsSearchOpen(true)}
                 aria-label={isRTL ? "بحث" : "Search"}
               >
@@ -86,7 +89,7 @@ export default function Header({ children }: PropsWithChildren) {
                   <ButtonLink
                     href="/account-dashboard"
                     aria-label={accountLabel}
-                    className="flex items-center justify-center w-11 h-11 rounded-full hover:bg-app-red group"
+                    className="press flex items-center justify-center w-[44px] h-[44px] rounded-full hover:bg-app-red group"
                   >
                     <ProfileIcon className="w-5 h-5 text-app-red group-hover:text-white" />
                   </ButtonLink>
@@ -95,7 +98,7 @@ export default function Header({ children }: PropsWithChildren) {
                 <ButtonLink
                   href="/auth/signin"
                   aria-label={signInLabel}
-                  className="flex items-center justify-center w-11 h-11 rounded-full hover:bg-app-red/10"
+                  className="press flex items-center justify-center w-[44px] h-[44px] rounded-full hover:bg-app-red/10"
                 >
                   <LoginIcon width={20} height={20} className="object-contain" aria-hidden="true" />
                 </ButtonLink>
@@ -126,7 +129,7 @@ export default function Header({ children }: PropsWithChildren) {
                       href="/account-dashboard/add-credits"
                       aria-label={addCreditsLabel}
                       title={addCreditsLabel}
-                      className="flex h-11 w-11 items-center justify-center rounded-full text-app-red hover:bg-app-red/10"
+                      className="press flex h-[44px] w-[44px] items-center justify-center rounded-full text-app-red hover:bg-app-red/10"
                     >
                       <PlusCircleIcon className="h-6 w-6" aria-hidden="true" />
                     </ButtonLink>
@@ -136,7 +139,7 @@ export default function Header({ children }: PropsWithChildren) {
               <ButtonLink
                 href="/account-dashboard"
                 aria-label={accountLabel}
-                className="transition-all duration-200 hover:bg-app-red flex h-11 w-11 shrink-0 items-center justify-center rounded-full group"
+                className="press hover:bg-app-red flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full group"
               >
                 <ProfileIcon className="w-5 h-5 sm:w-5 sm:h-5 text-app-red group-hover:text-white" />
               </ButtonLink>
@@ -145,7 +148,7 @@ export default function Header({ children }: PropsWithChildren) {
                 onClick={logout}
                 aria-label={generalData?.settings.logout_button}
                 title={generalData?.settings.logout_button}
-                className="group flex items-center justify-center gap-1 sm:gap-2 font-semibold text-[11px] md:text-xs bg-app-red text-white border-2 border-app-red rounded-full px-3 min-h-[44px] transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap min-w-0"
+                className="press group flex items-center justify-center gap-1 sm:gap-2 font-semibold text-[11px] md:text-xs bg-app-red text-white border-2 border-app-red rounded-full px-3 min-h-[44px] hover:bg-white hover:text-app-red whitespace-nowrap min-w-0"
               >
                 <span>{generalData?.settings.logout_button}</span>
                 <ArrowRightOnRectangleIcon className="w-4 h-4 rtl:rotate-y-180" aria-hidden="true" />
@@ -155,7 +158,7 @@ export default function Header({ children }: PropsWithChildren) {
             <>
               <ButtonLink
                 href="/auth/signup"
-                className="flex items-center justify-center w-[100px] sm:w-[120px] md:w-[140px] mx-auto text-white text-center bg-app-red min-h-[44px] px-2 rounded-full font-bold text-xs border-2 border-app-red transition-all duration-200 hover:bg-white hover:text-app-red whitespace-nowrap"
+                className="press flex items-center justify-center w-[100px] sm:w-[120px] md:w-[140px] mx-auto text-white text-center bg-app-red min-h-[44px] px-2 rounded-full font-bold text-xs border-2 border-app-red hover:bg-white hover:text-app-red whitespace-nowrap"
                 style={{ minWidth: "100px" }}
               >
                 {generalData?.settings.create_account_button}
@@ -163,7 +166,7 @@ export default function Header({ children }: PropsWithChildren) {
               <ButtonLink
                 href="/auth/signin"
                 aria-label={signInLabel}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
+                className="press flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full hover:bg-app-red/10"
               >
                 <LoginIcon
                   width={18}
@@ -177,7 +180,7 @@ export default function Header({ children }: PropsWithChildren) {
           )}
           <button
             type="button"
-            className="flex items-center justify-center w-11 h-11 shrink-0 rounded-full hover:bg-app-red/10 transition-colors"
+            className="press flex items-center justify-center w-[44px] h-[44px] shrink-0 rounded-full hover:bg-app-red/10"
             onClick={() => setIsSearchOpen(true)}
             aria-label={isRTL ? "بحث" : "Search"}
           >
@@ -197,7 +200,7 @@ export default function Header({ children }: PropsWithChildren) {
         count={count}
       />
 
-      {isSearchOpen && <SearchModal onClose={closeSearch} />}
+      {isSearchPresent && <SearchModal isOpen={isSearchOpen} onClose={closeSearch} />}
 
       {children}
 

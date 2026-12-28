@@ -13,8 +13,8 @@ const MAX_RESULTS = 6;
 // catalogue), so a shorter term shows nothing rather than a validation error.
 const MIN_CHARACTERS = 2;
 
-/** Mounted only while open; see header.tsx. */
-function SearchModal({ onClose }: { onClose: () => void }) {
+/** Mounted while open, and for the moment it takes to fade out; see header.tsx. */
+function SearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [results, setResults] = useState<SearchProduct[]>([]);
     const [loading, setLoading] = useState(false);
@@ -29,7 +29,7 @@ function SearchModal({ onClose }: { onClose: () => void }) {
     const term = searchTerm.trim();
     const searchable = term.length >= MIN_CHARACTERS;
 
-    useFocusTrap(panelRef, true, onClose);
+    useFocusTrap(panelRef, isOpen, onClose);
 
     // Debounce search
     useEffect(() => {
@@ -63,23 +63,24 @@ function SearchModal({ onClose }: { onClose: () => void }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-start justify-center bg-black bg-opacity-40"
+            className="overlay-fade fixed inset-0 z-50 flex items-start justify-center bg-black bg-opacity-40"
             style={{ backdropFilter: 'blur(2px)' }}
             onMouseDown={onClose}
+            {...(isOpen ? {} : { 'data-closing': '', inert: '' as unknown as boolean })}
         >
             <div
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={isArabic ? 'البحث عن المنتجات' : 'Search products'}
-                className="bg-white dark:bg-background-dark w-full max-w-lg mx-4 mt-20 rounded-lg shadow-lg p-6"
+                className="overlay-panel bg-white dark:bg-background-dark w-full max-w-lg mx-4 mt-20 rounded-lg shadow-lg p-6"
                 onMouseDown={e => e.stopPropagation()}
             >
                 <form role="search" onSubmit={openResultsPage}>
                     <input
                         type="search"
                         enterKeyHint="search"
-                        className="w-full min-h-[44px] p-2 border border-gray-300 rounded placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-white mb-4 focus:outline-none focus:ring-2 focus:ring-app-red dark:bg-background-dark"
+                        className="w-full min-h-[44px] p-2 border border-gray-500 dark:border-gray-400 rounded placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-white mb-4 focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200 dark:bg-background-dark"
                         placeholder={isArabic ? 'ابحث عن منتجات...' : 'Search products...'}
                         aria-label={isArabic ? 'ابحث عن منتجات' : 'Search products'}
                         value={searchTerm}
@@ -87,7 +88,8 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                     />
                 </form>
                 <div aria-live="polite">
-                    {loading && <div className="text-center text-gray-600 dark:text-gray-300">{isArabic ? 'جاري التحميل...' : 'Loading...'}</div>}
+                    {/* Seen only when there is nothing to show yet; otherwise the old results stay, dimmed. */}
+                    {loading && <div className={results.length > 0 ? 'sr-only' : 'text-center text-gray-600 dark:text-gray-300'}>{isArabic ? 'جاري التحميل...' : 'Loading...'}</div>}
                     {failed && (
                         <div className="text-center text-red-600 dark:text-red-400" role="alert">
                             <p>{toMessage(failure, locale)}</p>
@@ -105,8 +107,8 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                         </div>
                     )}
                 </div>
-                {!loading && !failed && searchable && results.length > 0 && (
-                    <>
+                {!failed && searchable && results.length > 0 && (
+                    <div aria-busy={loading} className={`transition-opacity duration-150 ${loading ? 'opacity-50' : ''}`}>
                         <ul className="max-h-[50vh] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
                             {results.slice(0, MAX_RESULTS).map(product => (
                                 <li key={product.id}>
@@ -123,13 +125,13 @@ function SearchModal({ onClose }: { onClose: () => void }) {
                         {results.length > MAX_RESULTS && (
                             <button
                                 type="button"
-                                className="mt-4 w-full min-h-[44px] bg-app-red text-white py-2 rounded hover:bg-app-red-hover transition"
+                                className="press mt-4 w-full min-h-[44px] bg-app-red text-white py-2 rounded hover:bg-app-red-hover"
                                 onClick={() => openResultsPage()}
                             >
                                 {isArabic ? 'عرض كل النتائج' : 'View all results'}
                             </button>
                         )}
-                    </>
+                    </div>
                 )}
             </div>
         </div>

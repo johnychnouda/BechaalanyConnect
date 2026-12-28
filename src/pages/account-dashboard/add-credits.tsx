@@ -77,7 +77,7 @@ export default function AddCredits() {
               >
                 <Link
                  href={`/account-dashboard/add-credits/${option.slug}`}
-                 className="relative flex items-center justify-center rounded-[32px] h-[clamp(120px,15vw,220px)] w-full mx-auto transition-all duration-200 hover:scale-105 cursor-pointer"
+                 className="press relative flex items-center justify-center rounded-[32px] h-[clamp(120px,15vw,220px)] w-full mx-auto hover:scale-105 cursor-pointer"
                 >
                   <Image
                     src={option.full_path.image}

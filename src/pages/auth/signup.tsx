@@ -13,7 +13,7 @@ import Link from "next/link";
 import PageLayout from "@/components/ui/page-layout";
 import { Button } from "@/components/ui/primitives/Button";
 import { FormField } from "@/components/ui/primitives/FormField";
-import { Input } from "@/components/ui/primitives/Input";
+import { Input, fieldTone } from "@/components/ui/primitives/Input";
 import PasswordInput from "@/components/ui/password-input";
 import { isStrongPassword, passwordRuleMessage } from "@/utils/password";
 
@@ -199,7 +199,7 @@ export default function SignupPage() {
                   label={generalData?.logging_page_settings.phone_number_placeholder || (isArabic ? "رقم الهاتف" : "Phone Number")}
                   error={errors.phone?.message as string}
                 >
-                  <div className="flex rtl:flex-row-reverse items-center min-h-[44px] border border-app-red rounded-full px-4 py-2 bg-transparent focus-within:ring-2 focus-within:ring-app-red">
+                  <div className={`flex rtl:flex-row-reverse items-center min-h-[44px] border rounded-full px-4 py-2 bg-transparent focus-within:ring-2 ${fieldTone(Boolean(errors.phone))}`}>
                     <div className="flex rtl:flex-row-reverse items-center mr-2 rtl:ml-2 rtl:mr-0">
                       <span className="text-app-red text-base rtl:text-left" dir="ltr">
                         {phonePrefix || "+"}
@@ -216,7 +216,7 @@ export default function SignupPage() {
                           return validatePhone(val) || t(`Please enter a valid phone number for ${name}.`, `يرجى إدخال رقم هاتف صالح في ${name}.`);
                         },
                       })}
-                      className="w-full outline-none text-base text-app-black dark:text-white bg-transparent text-start"
+                      className="w-full outline-none focus-visible:outline-none text-base text-app-black dark:text-white bg-transparent text-start"
                     />
                   </div>
                 </FormField>

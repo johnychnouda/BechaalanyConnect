@@ -61,7 +61,7 @@ type ButtonAsLink = CommonProps & {
 export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
 const baseClasses =
-  "relative inline-flex min-h-[44px] items-center justify-center rounded-btn font-semibold whitespace-nowrap transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
+  "press relative inline-flex min-h-[44px] items-center justify-center rounded-btn font-semibold whitespace-nowrap aria-disabled:opacity-50 aria-disabled:cursor-not-allowed disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
 
 export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(
   function Button(

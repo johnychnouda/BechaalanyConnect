@@ -18,7 +18,7 @@ export default function AccountRow() {
   return (
     <section
       aria-label={t("Your account", "حسابك")}
-      className="mx-6 md:mx-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-app-red/30 px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-app-red/30 px-4 py-3"
     >
       <p className="flex items-center gap-2 text-app-black dark:text-white">
         <span>{t("Your balance", "رصيدك")}</span>

@@ -21,7 +21,7 @@ const isPhoneNumber = (value: string) =>
   /^(\+|00)?\d{7,15}$/.test(foldDigits(value).replace(/[\s().\-/]/g, ''))
 
 const fieldClasses =
-  'w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-600 aria-[invalid=true]:border-red-500 bg-white dark:bg-[#181818] px-4 py-3 text-start text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-app-red'
+  'w-full min-h-[44px] rounded-lg border border-gray-500 dark:border-gray-400 aria-[invalid=true]:border-red-600 dark:aria-[invalid=true]:border-red-400 bg-white dark:bg-[#181818] px-4 py-3 text-start text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-gray-700 dark:focus:ring-gray-200'
 
 export default function ContactForm({ contactUsData }: { contactUsData: ContactUsDataType | null }) {
   const { locale } = useRouter()

@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
-import BackButton from '@/components/ui/back-button';
 import CatalogEmpty from '@/components/ui/catalog-empty';
 import type { FromPriceFields } from '@/components/ui/from-price';
 import Breadcrumb from '@/components/ui/breadcrumb';
@@ -16,6 +15,8 @@ import { catalogKey, useCatalogData, type CatalogProps } from '@/hooks/use-catal
 import { loadCatalog } from '@/lib/server-catalog';
 import { withSiteName } from '@/constants/page-seo';
 import { isolate } from '@/utils/bidi';
+import { calmTitle } from '@/utils/calm-title';
+import BackButton from '@/components/ui/back-button';
 import { ErrorState } from '@/components/ui/primitives/ErrorState';
 import { EmptyState } from '@/components/ui/primitives/EmptyState';
 import { Input } from '@/components/ui/primitives/Input';
@@ -23,10 +24,11 @@ import Pagination from '@/components/ui/pagination';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { useListSearchPagination } from '@/hooks/use-list-search-pagination';
 
-interface SubCategory {
+interface SubCategory extends FromPriceFields {
   id: number;
   slug: string;
   title: string;
+  products_count?: number;
   full_path: {
     image: string | null;
   };
@@ -63,8 +65,9 @@ const SubCategoryCard = ({
       id={category.id.toString()}
       title={category.title}
       image={category.full_path.image}
-      type="category"
       href={`/categories/${parentSlug}/${subcategorySlug}`}
+      count={category.products_count === 1 ? undefined : category.products_count}
+      price={category}
     />
   );
 };
@@ -74,6 +77,8 @@ interface CategoryData {
   products: CategoryProduct[];
   category: string;
 }
+
+const SEARCH_FROM = 8;
 
 // Constants, so an empty list is the same list on every render.
 const NO_SUBCATEGORIES: SubCategory[] = [];
@@ -91,7 +96,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
   );
   const subCategories = data?.subcategories ?? NO_SUBCATEGORIES;
   const products = data?.products ?? NO_PRODUCTS;
-  const currentCategory = data?.category ?? '';
+  const currentCategory = calmTitle(data?.category ?? '');
 
   // Subcategories first, then the products listed directly on this category.
   const items = useMemo<CategoryItem[]>(
@@ -122,7 +127,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
   ];
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
       {data && (
         <SeoHead
           seo={{
@@ -134,13 +139,8 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
         />
       )}
       <Breadcrumb items={breadcrumbItems} />
-      <BackButton
-        href="/categories"
-        className="mb-4"
-        label={generalData?.settings.back_button_label || ''}
-      />
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 py-8">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4 py-8">
           {[...Array(4)].map((_, i) => (
             <CardSkeleton key={i} />
           ))}
@@ -151,34 +151,40 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
            be set here but never rendered, so an outage fell through to the
            `hasContent` check below and rendered <ComingSoon>, telling the
            customer the category was an upcoming release instead of down. */
-        <ErrorState
-          message={locale === 'ar' ? 'تعذر تحميل الفئة' : 'Failed to load this category'}
-          onRetry={reload}
-          retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
-        />
+        <div>
+          <BackButton href="/categories" className="mb-4" label={generalData?.settings.back_button_label || ''} />
+          <ErrorState
+            message={locale === 'ar' ? 'تعذر تحميل الفئة' : 'Failed to load this category'}
+            onRetry={reload}
+            retryLabel={locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+          />
+        </div>
       ) : hasContent ? (
         <div>
-          <h1 className="text-2xl font-bold mb-6 text-app-black dark:text-app-red">
+          <h1 className="mb-6 break-words text-[min(1.625rem,10vw)] sm:text-[2rem] font-bold leading-tight text-app-black dark:text-white">
             {currentCategory}
           </h1>
-          <div className="relative mb-6 max-w-md">
-            <MagnifyingGlassIcon
-              className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder={
-                locale === 'ar'
-                  ? `ابحث في ${currentCategory}...`
-                  : `Search in ${currentCategory}...`
-              }
-              aria-label={locale === 'ar' ? 'بحث' : 'Search'}
-              className="ps-11"
-            />
-          </div>
+          {/* A handful of items needs no search box. */}
+          {(items.length > SEARCH_FROM || searchQuery) && (
+            <div className="relative mb-6 max-w-md">
+              <MagnifyingGlassIcon
+                className="w-5 h-5 absolute top-1/2 -translate-y-1/2 start-4 text-gray-500 dark:text-gray-400 pointer-events-none"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder={
+                  locale === 'ar'
+                    ? `ابحث في ${currentCategory}...`
+                    : `Search in ${currentCategory}...`
+                }
+                aria-label={locale === 'ar' ? 'بحث' : 'Search'}
+                className="ps-11"
+              />
+            </div>
+          )}
           {filteredItems.length === 0 ? (
             <EmptyState
               icon={<MagnifyingGlassIcon className="w-10 h-10" />}
@@ -195,7 +201,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
             />
           ) : (
             <>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid fit-cols-2 md:fit-cols-3 lg:fit-cols-4 gap-4">
                 {paginatedItems.map(entry =>
                   entry.kind === 'subcategory' ? (
                     <SubCategoryCard
@@ -209,7 +215,6 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
                       id={entry.item.id.toString()}
                       title={entry.item.name}
                       image={entry.item.full_path.image}
-                      type="product"
                       href={`/categories/${category}/${entry.item.subcategory.slug}/${entry.item.slug}`}
                       price={entry.item}
                     />

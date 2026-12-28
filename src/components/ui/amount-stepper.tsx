@@ -13,7 +13,7 @@ interface AmountStepperProps {
 }
 
 const BUTTON =
-  'w-11 h-11 shrink-0 flex items-center justify-center rounded-full border border-app-red text-2xl text-app-red cursor-pointer transition-colors duration-150 hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red disabled:opacity-40 disabled:cursor-not-allowed';
+  'press w-11 h-11 shrink-0 flex items-center justify-center rounded-full border border-gray-500 dark:border-gray-400 text-2xl text-app-black dark:text-white cursor-pointer hover:bg-app-red/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-app-red disabled:opacity-40 disabled:cursor-not-allowed';
 
 /**
  * The custom amount counter: − / + move one step, and the amount can be typed. What is typed is

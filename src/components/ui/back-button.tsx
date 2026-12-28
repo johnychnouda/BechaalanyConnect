@@ -23,7 +23,7 @@ export default function BackButton({ href, className, label }: Props) {
     <button
       onClick={handleClick}
       className={clsx(
-        "flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-[50.5px] bg-white text-[#070707] border border-app-red hover:bg-app-red hover:text-white active:bg-app-red active:text-white focus:bg-app-red focus:text-white focus-visible:bg-app-red focus-visible:text-white transition-colors duration-200 cursor-pointer",
+        "press flex min-h-[44px] items-center gap-1 px-3 py-1.5 rounded-[50.5px] bg-white text-[#070707] border border-app-red hover:bg-app-red hover:text-white active:bg-app-red active:text-white focus:bg-app-red focus:text-white focus-visible:bg-app-red focus-visible:text-white cursor-pointer",
         className
       )}
       type="button"

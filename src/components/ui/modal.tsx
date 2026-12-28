@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import React, { ReactNode, useId, useRef } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { usePresence } from "@/hooks/use-presence";
 
 interface ModalProps {
   isOpen: boolean;
@@ -34,6 +35,8 @@ interface ModalProps {
  * - Panel now uses the light/dark background tokens instead of a hardcoded
  *   `bg-white`, so it no longer turns into a white card floating in a dark
  *   page.
+ * - It fades and grows into place, and leaves the same way. While it leaves it is inert and
+ *   keeps showing its last contents, because callers clear their data as they close it.
  */
 const Modal: React.FC<ModalProps> = ({
   isOpen,
@@ -49,20 +52,26 @@ const Modal: React.FC<ModalProps> = ({
 
   useFocusTrap(panelRef, isOpen, disableBackdropClose ? undefined : onClose);
 
-  if (!isOpen) return null;
+  const present = usePresence(isOpen);
+  const shown = useRef({ title, children });
+  if (isOpen) shown.current = { title, children };
+
+  if (!present) return null;
+  const content = shown.current;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center min-h-screen bg-black/40 p-4"
+      className="overlay-fade fixed inset-0 z-50 flex items-center justify-center min-h-screen bg-black/40 p-4"
+      {...(isOpen ? {} : { "data-closing": "", inert: "" as unknown as boolean })}
       aria-modal="true"
       role="dialog"
-      aria-labelledby={title ? titleId : undefined}
+      aria-labelledby={content.title ? titleId : undefined}
       tabIndex={-1}
       onClick={disableBackdropClose ? undefined : onClose}
     >
       <div
         className={clsx(
-          "relative w-full max-w-[400px] bg-background-light dark:bg-background-dark rounded-modal border border-app-red p-4 sm:p-6 md:p-8 flex flex-col items-center shadow-lg overflow-y-auto max-h-[90vh]",
+          "overlay-panel relative w-full max-w-[400px] bg-background-light dark:bg-background-dark rounded-modal border border-app-red p-4 sm:p-6 md:p-8 flex flex-col items-center shadow-lg overflow-y-auto max-h-[90vh]",
           className
         )}
         ref={panelRef}
@@ -70,19 +79,19 @@ const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <button
-          className="absolute top-1 end-1 sm:top-2 sm:end-2 flex h-11 w-11 items-center justify-center text-app-red text-2xl hover:bg-app-red/10 rounded-full"
+          className="press absolute top-1 end-1 sm:top-2 sm:end-2 flex h-11 w-11 items-center justify-center text-app-red text-2xl hover:bg-app-red/10 rounded-full"
           aria-label={closeLabel}
           onClick={onClose}
           type="button"
         >
           &times;
         </button>
-        {title && (
+        {content.title && (
           <h2 id={titleId} className="px-8 text-2xl sm:text-3xl font-extrabold text-app-red text-center mb-1 tracking-tight">
-            {title}
+            {content.title}
           </h2>
         )}
-        {children}
+        {content.children}
       </div>
     </div>
   );

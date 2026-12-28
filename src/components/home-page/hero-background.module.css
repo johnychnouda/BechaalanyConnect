@@ -1,0 +1,20 @@
+/* --from is the side the next slide comes from: 100% or -100%, set by the component. */
+.enter {
+  animation: enter 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.leave {
+  animation: leave 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes enter {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+
+@keyframes leave {
+  to {
+    transform: translateX(calc(var(--from) * -1));
+  }
+}
