@@ -77,6 +77,14 @@ html[dir='rtl'] body {
  * ratio moves the edges much further.
  */
 @layer components {
+  /* The one page width: the whole screen, up to 1920 px on wider monitors. The top bar, header,
+     page content and footer all use it, so their edges line up from `lg` up. Backgrounds go on a
+     parent, which stays full width. Below `lg` each page keeps its own side space (`max-md:px-*`,
+     `md:max-lg:px-*`, or `container`). */
+  .site-width {
+    @apply mx-auto w-full px-4 md:px-12 lg:max-w-[1920px] lg:px-8;
+  }
+
   .press {
     touch-action: manipulation;
     transition-property: transform, background-color, color, border-color, box-shadow, opacity;

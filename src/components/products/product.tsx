@@ -7,9 +7,11 @@ type Props = {
   product: ProductType;
   /** Picture frame classes, for a list that needs another shape. */
   className?: string;
+  /** From `lg`: a box with the picture beside the name, and a button. */
+  boxed?: boolean;
 };
 
-export default function Product({ product, className }: Props) {
+export default function Product({ product, className, boxed }: Props) {
   return (
     <Card
       id={String(product.id)}
@@ -18,6 +20,7 @@ export default function Product({ product, className }: Props) {
       href={productHref(product)}
       price={product}
       className={className}
+      boxed={boxed}
     />
   );
 }

@@ -127,7 +127,7 @@ export default function CategoryPage({ ssr }: CatalogProps<CategoryData>) {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
+    <div className="site-width pb-16 pt-6">
       {data && (
         <SeoHead
           seo={{

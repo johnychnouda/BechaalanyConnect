@@ -13,9 +13,9 @@ export default function TopBanner({ children }: PropsWithChildren) {
 
   return (
     <>
-      <section className="flex bg-app-red px-4 sm:px-4 md:px-8 lg:px-8">
+      <section className="bg-app-red">
         {/* min-h: the same bar height before and after the site settings arrive. */}
-        <div className="flex items-center w-full min-h-[44px] xl:min-h-[36px]">
+        <div className="site-width md:max-lg:px-8 flex min-h-[44px] items-center xl:min-h-[36px]">
           {whatsappNumber && (
             <a
               href={`https://wa.me/${whatsappNumber}`}

@@ -54,7 +54,7 @@ function HomeContent() {
     <PageLayout className="min-h-screen pb-24">
       <SeoHead seo={homepageData?.seo} />
       <HomeHero banners={homepageData.bannerSwiper ?? []} products={featuredProducts} popularCount={POPULAR_COUNT} />
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-12 px-[24px] pt-8 md:px-12 md:pt-10 lg:gap-16">
+      <div className="site-width max-md:px-6 flex flex-col gap-12 pt-8 md:pt-10 lg:gap-16">
         {categories.length > 0 && (
           <section className="flex flex-col gap-4">
             <SectionHeading title={homepageSettings?.categories_section_title} href="/categories" />

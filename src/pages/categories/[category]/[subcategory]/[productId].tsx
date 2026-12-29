@@ -161,7 +161,7 @@ const MAIN_BUTTON_AREA = '-96px 0px -70px 0px';
 // the form on the right, and the description right under the picture (the last row stretches, so
 // a tall form does not push it down).
 const LAYOUT =
-  'flex w-full flex-wrap items-start gap-x-4 gap-y-6 px-4 pb-8 md:px-12 ' +
+  'site-width flex flex-wrap items-start gap-x-4 gap-y-6 pb-8 ' +
   "lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:[grid-template-areas:'title_title'_'image_form'_'desc_form']";
 
 const LAYOUT_TITLE = 'max-w-full lg:min-w-0 flex-[1_1_8rem] [grid-area:title]';
@@ -437,8 +437,8 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   if (isLoading) {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
-        <div className="w-full max-w-[1440px] mx-auto">
-          <div className="w-full px-4 md:px-12 pt-6 pb-2">
+        <div className="w-full">
+          <div className="site-width pt-6 pb-2">
             <Skeleton className="h-4 w-64" />
           </div>
           <div className={LAYOUT}>
@@ -469,10 +469,10 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
   if (error) {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
-        <div className="w-full px-4 md:px-12 pt-6 pb-2">
+        <div className="site-width pt-6 pb-2">
           <Breadcrumb items={breadcrumbItems} />
         </div>
-        <div className="w-full px-4 md:px-12 mb-4">
+        <div className="site-width mb-4">
           <BackButton label={generalData?.settings.back_button_label} href={single || subcategoryHidden ? `/categories/${categorySlug}` : `/categories/${categorySlug}/${subcategorySlug}`} />
         </div>
         <ErrorState
@@ -505,7 +505,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     return (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark">
         {seoHead}
-        <div className="w-full px-4 md:px-12 pt-6 pb-2">
+        <div className="site-width pt-6 pb-2">
           <Breadcrumb items={breadcrumbItems} />
         </div>
         <CatalogEmpty name={product?.name} />
@@ -844,9 +844,9 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
     productVariations.length > 0 ? (
       <PageLayout className="flex flex-col min-h-screen px-0 md:px-0 py-0 bg-white dark:bg-background-dark pb-24 lg:pb-0">
         {seoHead}
-        <div className="w-full max-w-[1440px] mx-auto">
+        <div className="w-full">
           {/* Breadcrumb */}
-          <div className="w-full px-4 md:px-12 pt-6 pb-2">
+          <div className="site-width pt-6 pb-2">
             <Breadcrumb items={breadcrumbItems} />
           </div>
           <div className={LAYOUT}>
@@ -868,7 +868,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
                 className="object-cover"
                 placeholderClassName="p-3 lg:p-16"
                 fill
-                sizes="(max-width: 1024px) 128px, 600px"
+                sizes="(max-width: 1023px) 128px, (max-width: 1919px) 50vw, 910px"
               />
             </div>
 
@@ -1342,7 +1342,7 @@ const ProductPage: React.FC<CatalogProps<ProductData>> = ({ ssr }) => {
           {/* Related Products */}
           {
             relatedProducts.length > 0 && (
-              <section className="w-full px-4 md:px-12 pt-6 pb-8">
+              <section className="site-width pt-6 pb-8">
                 <h2 className="mb-4 text-[1.375rem] sm:text-[1.625rem] font-bold text-app-black dark:text-white">{generalData?.settings.related_products}</h2>
                 <div className="grid fit-cols-2 sm:fit-cols-3 lg:fit-cols-4 gap-4">
                   {relatedProducts.map((prod) => (

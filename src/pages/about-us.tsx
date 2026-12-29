@@ -53,12 +53,12 @@ export default function AboutUs() {
           </div>
         )
           :
-          <div className="container mx-auto px-4 py-6 md:px-6 md:py-12 lg:px-8">
+          <div className="container site-width md:max-lg:px-6 py-6 md:py-12">
             <div className="mb-6">
               <BackButton label={generalData?.settings.back_button_label} />
             </div>
-            <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)] md:gap-12">
-              <div className="flex min-w-0 max-w-3xl flex-col gap-10">
+            <div className="grid gap-10 md:grid-cols-[minmax(0,48rem)_minmax(0,320px)] md:gap-12">
+              <div className="flex min-w-0 flex-col gap-10">
                 <section>
                   <PageTitle className="mb-4">{setting?.title}</PageTitle>
                   <SafeHtml className="leading-7 text-gray-700 dark:text-white [&_p]:mb-4" html={setting?.description} />

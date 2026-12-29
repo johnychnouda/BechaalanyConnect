@@ -36,12 +36,13 @@ export default function ProductRows({ products }: { products: ProductType[] }) {
               href={`/categories/${slug}`}
               size="sm"
             />
-            <div className={`mt-4 grid fit-cols-2 gap-4 ${slug === oddOneOut ? "lg:fit-cols-4" : ""}`}>
+            <div className={`mt-4 grid fit-cols-2 gap-4 ${slug === oddOneOut ? "lg:fit-cols-4" : ""} ${items.length === 1 ? "lg:grid-cols-1" : ""}`}>
               {items.map((product) => (
                 <Product
                   key={product.id}
                   product={product}
-                  className={isShort(items) ? "md:!aspect-[3/1]" : undefined}
+                  className={isShort(items) ? "md:max-lg:!aspect-[3/1]" : undefined}
+                  boxed={isShort(items)}
                 />
               ))}
             </div>
