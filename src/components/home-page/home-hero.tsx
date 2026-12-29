@@ -61,7 +61,7 @@ export default function HomeHero({ banners, products, popularCount }: Props) {
       className={clsx("relative isolate bg-app-red text-white", hero.slides.length > 1 && "touch-pan-y touch-pinch-zoom")}
     >
       <HeroBackground hero={hero} />
-      <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-6 py-8 md:px-12 md:py-12 lg:grid-cols-[1.2fr_1fr]">
+      <div className="site-width max-md:px-6 grid items-center gap-10 py-8 md:py-12 lg:grid-cols-[1.2fr_1fr]">
         <div className="min-w-0">
           <h1 className="max-w-[18ch] text-balance break-words text-[min(1.875rem,11vw)] font-bold leading-tight sm:text-[2.375rem] xl:text-[min(3rem,5vw)]">
             {banner?.title || SITE_NAME[isArabic ? "ar" : "en"]}

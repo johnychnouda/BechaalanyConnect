@@ -15,7 +15,7 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
   const text = isArabic ? document.ar : document.en;
 
   return (
-    <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
+    <div className="container site-width md:max-lg:px-6 py-12">
       <div className="mb-6">
         <BackButton label={generalData?.settings.back_button_label} />
       </div>

@@ -65,7 +65,7 @@ export default function SearchPage() {
   const whatsapp = String(generalData?.settings?.whatsapp_number ?? '').replace(/\D/g, '');
 
   return (
-    <div className="container mx-auto px-4 py-6">
+    <div className="container site-width md:max-lg:px-4 py-6">
       <h1 className="text-2xl font-bold mb-4 dark:text-white">{isArabic ? 'نتائج البحث' : 'Search results'}</h1>
 
       <form role="search" onSubmit={submit} className="mb-6 flex max-w-xl gap-2">

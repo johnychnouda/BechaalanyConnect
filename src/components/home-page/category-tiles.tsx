@@ -66,7 +66,7 @@ export default function CategoryTiles({ categories, className = "sm:fit-cols-4 x
           <li key={category.id}>
             <Link
               href={`/categories/${category.slug}`}
-              className="press flex h-full flex-wrap content-center items-center gap-x-[12px] gap-y-1 rounded-xl border border-gray-300 p-[12px] text-app-black hover:border-app-red dark:border-gray-600 dark:text-white dark:hover:border-app-red sm:flex-col sm:flex-nowrap sm:content-normal sm:gap-2 sm:px-2 sm:py-5 sm:text-center"
+              className="press flex h-full flex-wrap content-center items-center gap-x-[12px] gap-y-1 rounded-xl border border-gray-300 p-[12px] text-app-black hover:border-app-red dark:border-gray-600 dark:text-white dark:hover:border-app-red sm:flex-col sm:flex-nowrap sm:content-normal sm:gap-2 sm:px-2 sm:py-5 sm:text-center lg:justify-center"
             >
               <Icon className="h-7 w-7 shrink-0 text-gray-700 dark:text-gray-200 sm:h-8 sm:w-8" aria-hidden="true" />
               {/* No min-w-0: a name whose longest word does not fit beside the icon moves under it. */}

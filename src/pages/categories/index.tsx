@@ -34,7 +34,7 @@ const CategoriesPage = ({ ssr }: CatalogProps<Category[]>) => {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
+    <div className="site-width pb-16 pt-6">
       <Breadcrumb items={breadcrumbItems} />
       <h1 className="break-words text-[min(1.625rem,10vw)] sm:text-[2rem] font-bold leading-tight text-app-black dark:text-white">{label}</h1>
       <ProductSearch className="mb-8 mt-4 border border-gray-500 dark:border-transparent" />

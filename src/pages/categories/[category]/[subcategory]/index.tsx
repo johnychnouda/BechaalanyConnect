@@ -95,7 +95,7 @@ const SubCategoryPage: React.FC<CatalogProps<SubcategoryData>> = ({ ssr }) => {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6 md:px-12">
+    <div className="site-width pb-16 pt-6">
       {data && (
         <SeoHead
           seo={{

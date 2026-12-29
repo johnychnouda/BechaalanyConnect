@@ -57,7 +57,7 @@ export default function ContactUs() {
           </div>
         )
         :
-        <div className="container mx-auto px-4 py-6 md:px-6 md:py-12 lg:px-8">
+        <div className="container site-width md:max-lg:px-6 py-6 md:py-12">
           <div className="mb-6">
             <BackButton label={generalData?.settings.back_button_label} />
           </div>
